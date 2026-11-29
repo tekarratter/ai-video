@@ -337,6 +337,22 @@ slug; show the 2–3 closest and ask if unclear). The style is fixed, **the stor
    what drifts from STYLE.md. Don't render. The film is the user's: no LemoLab credit or watermark (the STYLE.md texts are
    CC BY-NC 4.0 — mention it if the user says the video is for commercial use).
 
+### Dựng lại theo phong cách (restyle)
+The user pressed "Dựng lại theo phong cách" in the editor: rebuild the **open, existing** project in a library style. The brief
+names the style (slug) and the level; if it says a copy "(bản sao)" was made, edit the open project directly.
+1. `vedit info`, read `project.json`; Read `lemo-opuscar/styles/<slug>/STYLE.md` and `poster.jpg`; `vedit still` 3–4 frames of
+   the current cut so you know what you are replacing. List the scenes (start, end, what is said, what is shown).
+2. **Chỉ đổi hình ảnh** (level `visual`): voice clips, subtitles, music and every scene's start/end stay exactly as they are. Replace
+   what is seen: image/video/component clips on the main track become the style's shots (`custom/styles/<slug>/` components,
+   built as in "Template: Phong cách phim" step 3), on-screen text/titles/overlays restyled, transitions and look/grade changed to
+   the style's grammar. User photos/footage stay in the film but are treated the way STYLE.md treats material (grade, frame,
+   cut-outs, halftone…), never dropped silently.
+3. **Dựng lại toàn bộ** (level `full`): keep the content and the facts; write a short `exports/TREATMENT.md` first, then you may
+   rewrite the lines in the style's voice, re-time scenes to its editing rhythm, regenerate voice (`vedit tts`, same voice unless
+   asked) and pick music matching its sound palette; re-run `vedit subtitles` if subtitles were on.
+4. Keep the frame size, logo and anything the brief says to keep. `vedit validate`, then `vedit still` at the same times as in
+   step 1 and compare with `poster.jpg`. Don't render; report per scene what changed.
+
 ## Nhân vật 3D (cartoon characters)
 
 `custom/tpl/Character3D.tsx`: toon-shaded 3D characters (three.js), posed per frame, lip-synced to TTS. Read the file for

@@ -15,10 +15,10 @@ type StylesState = { ready: boolean; syncing: boolean; error: string; gallery?: 
 
 const VI = STYLES_VI as Record<string, FilmStyle['vi']>;
 const RATIOS: [string, string][] = [['all', 'Mọi khung'], ['1080x1920', 'Dọc 9:16'], ['1920x1080', 'Ngang 16:9'], ['1080x1080', 'Vuông 1:1']];
-const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+export const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 
 /** Lemo-Opuscar style library: fetched from the server, which downloads it on first use. */
-function useStyles() {
+export function useStyles() {
   const [st, setSt] = useState<StylesState>({ ready: false, syncing: true, error: '', styles: [] });
   useEffect(() => {
     const load = () => api('/api/styles').then((r) => setSt({ ...r, styles: r.styles.map((s: FilmStyle) => ({ ...s, vi: VI[s.slug] })) })).catch((e) => setSt((o) => ({ ...o, syncing: false, error: e.message })));

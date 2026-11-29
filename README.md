@@ -79,6 +79,9 @@ git clone https://github.com/tekarratter/ai-video.git && cd ai-video && docker c
   xem poster + phim mẫu, điền câu chuyện của bạn → Claude đọc `STYLE.md` của phong cách đó và dựng phim bằng component
   Remotion. Server tự tải thư viện lần đầu (git sparse checkout ~70 MB vào `workspace/lemo-opuscar/`, nút *Cập nhật* để kéo
   bản mới; `vedit styles [từ khoá]` để tra trong chat). Bản mô tả phong cách thuộc Lemo-Opuscar, giấy phép CC BY-NC 4.0.
+- **Dựng lại theo phong cách** (nút tím cạnh Render trong dự án đang mở): chọn một trong ~100 phong cách → Claude dựng lại dự án
+  hiện tại theo phong cách đó. Hai mức: *chỉ đổi hình ảnh* (giữ lời, giọng, thời lượng) hoặc *dựng lại toàn bộ*; mặc định nhân
+  bản dự án gốc trước khi sửa.
 - **MCP:** Claude Code / Claude Desktop / claude.ai điều khiển app từ xa (tạo video, sửa phim, xem khung hình, render).
   Tạo token ở menu tài khoản → *Kết nối Claude (MCP)*. Hướng dẫn: [docs/MCP.md](docs/MCP.md).
 

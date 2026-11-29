@@ -5,6 +5,7 @@ import { openYouTube } from './YouTubeDialog';
 import { UserMenu } from './Account';
 import { openProjects } from './Projects';
 import { UploadProgress } from './LeftPanel';
+import { openRestyle } from './RestyleDialog';
 
 export async function startRender(quality: 'final' | 'draft', target?: 'facebook', continuous = false) {
   const st = useStore.getState();
@@ -97,6 +98,7 @@ export const TopBar: React.FC = () => {
           <button className="btn yt" onClick={() => openYouTube(renderJob.file)}>▶ Đăng YouTube</button>
         </>
       )}
+      <button className="btn restyle-btn" title="Dựng lại dự án này theo một phong cách phim (Claude làm)" disabled={!project} onClick={openRestyle}><Icon name="wand" /> <span className="restyle-label">Dựng lại theo phong cách</span></button>
       <div className="split-btn">
         <button className="btn primary" title={rendering ? 'Đang có render chạy — bấm để xếp hàng render dự án này' : 'Render video (theo cảnh)'} onClick={() => startRender('final')}><Icon name="rocket" /> Render</button>
         <button className="btn primary caret" onClick={() => setMenu(!menu)}>▾</button>
