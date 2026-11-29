@@ -18,6 +18,7 @@ Reply in the user's language (usually Vietnamese). Keep replies short; the user 
 | `media/` | Imported media. Never delete files here unless asked. |
 | `custom/*.tsx` | Remotion components for motion graphics. Register them in `custom/index.tsx`. |
 | `exports/` | Rendered MP4s. |
+| `lemo-opuscar/` | Film-style library (Lemo-Opuscar, downloaded by the server): `styles/<slug>/STYLE.md`, `poster.jpg`, `DEMO.md`; `DIRECTOR.md`. Read-only. See "Template: Phong cách phim (Lemo-Opuscar)". |
 | `templates/<id>/` | User templates cloned from reference videos: `ANALYSIS.md`, `TIMELINE.md`, `TEMPLATE.md`, `reference/sheet-*.jpg`. See "Template: Mẫu tự tạo (clone video)". |
 | `.cache/` | Thumbnails, transcripts (`.cache/transcripts/<assetId>.json`), frames. |
 
@@ -47,6 +48,8 @@ Run `node ../tools/vedit.mjs help` for all options. Most used:
   order); `--sheet` page thumbnails to Read, `--pages` page images as assets. See "Video từ tài liệu".
 - `thumbnail [--clip id] [--props '{…}'] [--size 1280x720]` — export a thumbnail image (default: the `ProductIntro` on the
   timeline drawn as a static `ProductThumbnail`) to `exports/thumbnail.jpg`.
+- `styles [words] [--sync]` — film-style library: list/search the ~100 styles (slug, English and Vietnamese name, category);
+  downloads it the first time. Use it when the user names a style in chat ("phong cách neon", "kiểu tranh thủy mặc").
 - `validate` — check project.json after hand edits.
 - `youtube <exports/x.mp4> --title "…" [--description "…"] [--tags a,b] [--privacy private|unlisted|public] [--shorts]` —
   publish to the user's YouTube channel. **Only when the user explicitly asks to upload**, confirm title/privacy first,
@@ -305,6 +308,34 @@ The user uploaded a video they want to imitate ("Clone video mẫu"); the app an
    "Cảnh N · vai trò", the sample frame as the image) and the sample's words as subtitles: replace every placeholder and every
    cue — nothing from the sample may remain. Otherwise build on the empty project the UI created.
 6. `vedit subtitles` after the voice is final, `vedit validate`, 2–3 `vedit still` checks. Don't render.
+
+### Template: Phong cách phim (Lemo-Opuscar)
+The user picked a film style from the library page ("Phong cách phim") — or named one in chat (`vedit styles <words>` finds the
+slug; show the 2–3 closest and ask if unclear). The style is fixed, **the story is the user's**.
+1. Read `lemo-opuscar/styles/<slug>/STYLE.md` completely and look at `poster.jpg` (Read it). STYLE.md holds the invariants:
+   look, palette, type, motion, camera grammar, editing rhythm, sound palette, native moves, pitfalls — keep all of them.
+   Skim `lemo-opuscar/DIRECTOR.md` (story, sound, rhythm, self-checks). `TECHNIQUE.md` and their tool chain (Python renderers,
+   `core/`, Kokoro mixes) are **not** installed here — this app builds everything in Remotion.
+2. Treatment first: write `exports/TREATMENT.md` (per project; `exports/` is the open project's folder): logline, three
+   candidate structures, your choice and why, then the shot list with timings in the style's editing grammar. Only after that
+   open `DEMO.md`, and only to learn techniques (never its story, shots or timeline). The demo sources are not downloaded; if a
+   technique really needs them, read single files from `https://github.com/lemomo-ai/lemo-opuscar/tree/main/styles/<slug>/demo`.
+   Edit & Documentary styles cut real material: find it first (the user's uploads, `vedit import`, `vedit images`, article photos).
+3. Build the look as Remotion components in `custom/styles/<slug>/` (e.g. `Scene.tsx` with a `shot` prop, plus overlays),
+   registered in `custom/index.tsx`; reuse them if they already exist from an earlier film. Draw with SVG / `<canvas>`
+   redrawn from `useCurrentFrame()` (deterministic: Remotion's `random(seed)`, never `Math.random`), CSS filters for grain and
+   grade. Every shot is a `component` clip on the main track with its own props; text and numbers stay vector.
+4. Language: the film's language is the user's (default Vietnamese). Bilingual Chinese/English lines in STYLE.md are the demo's
+   languages, not part of the style — use one language unless asked. Swap fonts that lack Vietnamese diacritics for the closest
+   one that has them (Be Vietnam Pro, Noto Sans/Serif, Montserrat, Playfair Display, Roboto Mono…) and say so.
+5. Sound: voice with `vedit tts` (one call per line, the timing follows the voice), music with `vedit music search` matching
+   the style's palette (tempo, instruments, mood), cut on its beat when STYLE.md asks for a grid; foley/SFX only from the
+   user's files or the music library. Keep the style's silences and hits in the edit even if the score is simpler.
+6. Styles marked ✦ (`vedit styles` shows it) draw with an image generator: if none is available on this machine, stop and tell
+   the user before building. Never use the library's demo pictures, posters or footage in the user's film.
+7. `vedit subtitles` (if asked), `vedit validate`, then 3–4 `vedit still` frames compared side by side with `poster.jpg`; fix
+   what drifts from STYLE.md. Don't render. The film is the user's: no LemoLab credit or watermark (the STYLE.md texts are
+   CC BY-NC 4.0 — mention it if the user says the video is for commercial use).
 
 ## Nhân vật 3D (cartoon characters)
 

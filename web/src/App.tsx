@@ -17,6 +17,7 @@ import { ArticleDialog } from './components/ArticleDialog';
 import { CloneDialog } from './components/CloneDialog';
 import { McpDialog } from './components/McpDialog';
 import { Home } from './components/Home';
+import { TemplatesPage } from './components/TemplatesPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { deleteSelection, duplicateSelection, fps, seek, currentTime, splitAtPlayhead, togglePlay } from './player';
 
@@ -73,7 +74,9 @@ const Editor: React.FC = () => {
   const [chatOpen, setChatOpen] = useState(false);
   // desktop: the chat column can be hidden (rail 💬 / top bar); phones use the drawer
   const [chatHidden, setChatHidden] = useState(() => { try { return localStorage.getItem('aiv.chatHidden') === '1'; } catch { return false; } });
-  const [view, setView] = useState<'editor' | 'home'>('editor');
+  // #templates, #templates/styles, #templates/mine open the template page directly (shareable link)
+  const [view, setView] = useState<'editor' | 'home' | 'templates'>(() => (location.hash.startsWith('#templates') ? 'templates' : 'editor'));
+  const [tplTab, setTplTab] = useState<'builtin' | 'styles' | 'mine' | undefined>(() => (['styles', 'mine'].includes(location.hash.split('/')[1]) ? location.hash.split('/')[1] as 'styles' | 'mine' : undefined));
   const [portraitOk, setPortraitOk] = useState(() => { try { return sessionStorage.getItem('aiv.portraitOk') === '1'; } catch { return false; } });
   useShortcuts();
   useEffect(() => {
@@ -82,15 +85,20 @@ const Editor: React.FC = () => {
       if (window.innerWidth < 1200 || window.innerHeight < 520) { setChatOpen((o) => !o); return; }
       setChatHidden((h) => { try { localStorage.setItem('aiv.chatHidden', h ? '0' : '1'); } catch { /* storage off */ } return !h; });
     };
-    const home = () => setView('home');
-    const editor = () => setView('editor');
+    const home = () => { setView('home'); if (location.hash) history.replaceState(null, '', location.pathname + location.search); };
+    const editor = () => { setView('editor'); if (location.hash) history.replaceState(null, '', location.pathname + location.search); };
+    const templates = (e: Event) => { setTplTab((e as CustomEvent).detail || undefined); setView('templates'); history.replaceState(null, '', `#templates${(e as CustomEvent).detail && (e as CustomEvent).detail !== 'builtin' ? `/${(e as CustomEvent).detail}` : ''}`); };
     window.addEventListener('resize', on);
     window.addEventListener('toggle-chat', tog);
     window.addEventListener('show-home', home);
     window.addEventListener('show-editor', editor);
+    window.addEventListener('show-templates', templates);
+    const onHash = () => { if (location.hash.startsWith('#templates')) window.dispatchEvent(new CustomEvent('show-templates', { detail: location.hash.split('/')[1] || 'builtin' })); };
+    window.addEventListener('hashchange', onHash);
     return () => {
       window.removeEventListener('resize', on); window.removeEventListener('toggle-chat', tog);
       window.removeEventListener('show-home', home); window.removeEventListener('show-editor', editor);
+      window.removeEventListener('show-templates', templates); window.removeEventListener('hashchange', onHash);
     };
   }, []);
   useEffect(() => { if (chatOpen || !chatHidden) window.dispatchEvent(new Event('chat-shown')); }, [chatOpen, chatHidden]);
@@ -133,6 +141,7 @@ const Editor: React.FC = () => {
         <div className="splitter-y" style={layout.timeline ? { display: 'none' } : undefined} onPointerDown={drag('y')} />
         {project && <ErrorBoundary label="timeline"><Timeline /></ErrorBoundary>}
         {view === 'home' && <div className="home-layer"><ErrorBoundary label="trang chủ"><Home /></ErrorBoundary></div>}
+        {view === 'templates' && <div className="home-layer"><ErrorBoundary label="chọn template"><TemplatesPage tab={tplTab} /></ErrorBoundary></div>}
       </div>
       <YouTubeDialog />
       <ProjectsDialog />

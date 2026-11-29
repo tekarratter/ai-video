@@ -73,6 +73,12 @@ git clone https://github.com/tekarratter/ai-video.git && cd ai-video && docker c
 - **Render:** Remotion (`@remotion/renderer`) ra MP4 trong `workspace/exports/`. Có chế độ nháp (½ độ phân giải).
 - **Video giới thiệu sản phẩm** (template): style banner bài viết của shop công nghệ (ảnh sản phẩm tràn khung, lớp màu thương hiệu,
   logo, nhãn, tiêu đề đậm 2 dòng), gồm các cảnh intro, thông số, giá + hotline. `vedit thumbnail` xuất ảnh thumbnail cùng style.
+- **Trang chọn template** (trang chủ → *Chọn template*, hoặc link `/#templates`): 3 tab — template dựng sẵn (lọc theo nhóm,
+  khung hình), **phong cách phim** và mẫu của tôi (clone từ video). Tab *Phong cách phim* là ~100 phong cách của
+  [Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) (tin tức phụ đề lớn, thủy mặc, neon, bản vẽ kỹ thuật, pixel RPG…):
+  xem poster + phim mẫu, điền câu chuyện của bạn → Claude đọc `STYLE.md` của phong cách đó và dựng phim bằng component
+  Remotion. Server tự tải thư viện lần đầu (git sparse checkout ~70 MB vào `workspace/lemo-opuscar/`, nút *Cập nhật* để kéo
+  bản mới; `vedit styles [từ khoá]` để tra trong chat). Bản mô tả phong cách thuộc Lemo-Opuscar, giấy phép CC BY-NC 4.0.
 - **MCP:** Claude Code / Claude Desktop / claude.ai điều khiển app từ xa (tạo video, sửa phim, xem khung hình, render).
   Tạo token ở menu tài khoản → *Kết nối Claude (MCP)*. Hướng dẫn: [docs/MCP.md](docs/MCP.md).
 

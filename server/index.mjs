@@ -26,6 +26,7 @@ import { mountMcp } from '../mcp/server.mjs';
 import * as telegram from './telegram.mjs';
 import * as claudeAuth from './claudeauth.mjs';
 import * as reference from '../shared/reference.mjs';
+import * as styles from '../shared/styles.mjs';
 
 const PORT = Number(process.env.PORT || 3001);
 const MEDIA_BASE = `http://localhost:${PORT}`;
@@ -156,6 +157,11 @@ app.use('/exports', express.static(EXPORT_DIR));
 app.use('/cache', express.static(CACHE_DIR));
 app.use('/templates', express.static(reference.TEMPLATES_DIR, { index: false }));
 app.use('/library/music', express.static(LOCAL_MUSIC_DIR));
+app.get('/library/styles/:slug/poster.jpg', (req, res) => {
+  const p = styles.posterPath(req.params.slug);
+  if (!p) return res.status(404).end();
+  res.set('Cache-Control', 'max-age=86400').sendFile(p);
+});
 
 app.get('/api/project', (req, res) => res.json(readProject()));
 app.put('/api/project', (req, res) => {
@@ -499,6 +505,18 @@ app.get('/api/reference/:id', (req, res) => {
     const tf = path.join(reference.dirOf(req.params.id), 'template.json');
     res.json({ ...reference.readAnalysis(req.params.id), template: fs.existsSync(tf) ? JSON.parse(fs.readFileSync(tf, 'utf8')) : null });
   } catch (e) { res.status(e.status || 400).json({ error: e.message }); }
+});
+// Film-style library (Lemo-Opuscar): the catalogue for the template page; downloaded on first request.
+app.get('/api/styles', (req, res) => {
+  if (!styles.ready() && !styles.status().syncing && !styles.status().error) styles.sync().then(() => broadcast({ type: 'styles-changed' })).catch(() => broadcast({ type: 'styles-changed' }));
+  res.json({ ...styles.status(), styles: styles.list() });
+});
+app.post('/api/styles/sync', async (req, res) => {
+  try {
+    await styles.sync();
+    res.json({ ...styles.status(), styles: styles.list() });
+  } catch (e) { res.status(500).json({ error: e.message, ...styles.status(), styles: styles.list() }); }
+  broadcast({ type: 'styles-changed' });
 });
 app.get('/api/templates', (req, res) => res.json({ templates: reference.listTemplates(), roles: reference.ROLES }));
 app.post('/api/templates/:id', (req, res) => {

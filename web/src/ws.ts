@@ -47,6 +47,9 @@ export function connect() {
       case 'templates':
         window.dispatchEvent(new Event('templates-changed'));
         break;
+      case 'styles-changed':
+        window.dispatchEvent(new Event('styles-changed'));
+        break;
       case 'telegram':
         window.dispatchEvent(new Event('telegram-linked'));
         break;

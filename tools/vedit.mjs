@@ -277,6 +277,19 @@ const commands = {
     console.log(`${list.length} user templates (read templates/<id>/TEMPLATE.md to make a video in that flow)`);
   },
 
+  // film-style library (Lemo-Opuscar): list / search, --sync downloads or updates it
+  async styles() {
+    const S = await import('../shared/styles.mjs');
+    if (opt.sync || !S.ready()) { console.log(S.ready() ? 'updating style library…' : 'downloading style library (first time)…'); await S.sync(); }
+    let vi = {};
+    try { vi = JSON.parse(fs.readFileSync(path.join(ROOT, 'web', 'src', 'styles-vi.json'), 'utf8')); } catch { /* names in English only */ }
+    const fold = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
+    const q = fold(pos.join(' '));
+    const list = S.list().filter((x) => !q || fold([x.slug, x.en, x.cn, x.category, vi[x.slug]?.name || '', x.uses.join(' '), (vi[x.slug]?.uses || []).join(' ')].join(' ')).includes(q));
+    for (const x of list) console.log([x.slug, x.en, vi[x.slug]?.name || '', x.category, x.imageGen ? '✦ needs image generator' : ''].filter(Boolean).join('\t'));
+    console.log(`${list.length} styles — read ${path.relative(WORKSPACE, S.STYLES_DIR)}/styles/<slug>/STYLE.md (see "Template: Phong cách phim (Lemo-Opuscar)")`);
+  },
+
   // thumbnail image (YouTube / Facebook / article banner) from a component — default: the ProductIntro on the timeline
   async thumbnail() {
     const p = readProject();
@@ -670,6 +683,7 @@ const commands = {
                                          dubbing: transcript → Claude translation → TTS → exports/<name>-thuyet-minh-<to>.mp4 (+ track "dub")
   logo [assetId|file] [--position top-right] [--size 0.18] [--margin 0.04] [--opacity 0.9] [--off|--on|--remove]
                                          logo/watermark over the whole video (no args: show current)
+  styles [words] [--sync]                film-style library (Lemo-Opuscar): list/search styles; --sync updates it
   thumbnail [--clip id] [--component ProductThumbnail] [--props '{…}'] [--size 1280x720] [--out exports/thumbnail.jpg] [--logo]
                                          thumbnail image from a component (default: the ProductIntro on the timeline → ProductThumbnail)
   validate                               sanity-check project.json`);

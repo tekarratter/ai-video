@@ -26,7 +26,49 @@ export type Template = {
   dialog?: 'article' | 'dub' | 'document';
   /** user template made from a reference video ("Clone video mẫu"): workspace/templates/<id>/ */
   user?: UserTemplate;
+  /** film style from the Lemo-Opuscar library: workspace/lemo-opuscar/styles/<slug>/STYLE.md */
+  style?: FilmStyle;
 };
+
+/** One style of the Lemo-Opuscar library (GET /api/styles), with the Vietnamese texts merged in. */
+export type FilmStyle = {
+  slug: string; num: string; en: string; cn: string; category: string; film: string; line: string; uses: string[]; dur: number;
+  imageGen: boolean; poster: string; video: string; page: string;
+  vi?: { name: string; line: string; uses: string[] };
+};
+
+/** Gallery categories of the library (style.json category_en) → Vietnamese label + icon. */
+export const STYLE_CATEGORIES: Record<string, [string, string]> = {
+  'Edit & Documentary': ['Dựng & Tư liệu', '🎞️'],
+  'Painting & Illustration': ['Hội hoạ & Minh hoạ', '🖌️'],
+  'Sketch & Board': ['Phác thảo & Bảng', '✏️'],
+  'Traditional Crafts': ['Thủ công truyền thống', '🏮'],
+  'Print & Printmaking': ['In ấn & Khắc in', '🖨️'],
+  'Graphic & Type': ['Đồ hoạ & Chữ', '🔤'],
+  'Line Diagrams': ['Sơ đồ nét', '📐'],
+  'Cartoons': ['Hoạt hình', '🐭'],
+  'Games': ['Trò chơi điện tử', '🎮'],
+  'Film & Tape': ['Phim nhựa & Băng từ', '📼'],
+  'Screens & Interfaces': ['Màn hình & Giao diện', '🖥️'],
+  'Light & Lines': ['Ánh sáng & Đường nét', '✨'],
+  '3D & Miniature': ['3D & Mô hình', '🧱'],
+  'Instruments & Evidence': ['Thiết bị & Bằng chứng', '🔬'],
+  'Data & Maps': ['Dữ liệu & Bản đồ', '🗺️'],
+};
+
+export const styleName = (s: FilmStyle) => s.vi?.name || s.en;
+
+/** A library style shown and used like the built-in templates (form → brief for Claude). */
+export const fromStyle = (s: FilmStyle): Template => ({
+  id: `style-${s.slug}`, cat: s.category, name: styleName(s), desc: s.vi?.line || s.line, icon: STYLE_CATEGORIES[s.category]?.[1] || '🎞️', style: s,
+  preview: { component: '' }, sizes: ['1920x1080', '1080x1920', '1080x1080'], voice: true, recipe: 'Phong cách phim (Lemo-Opuscar)',
+  length: [['short', 'Ngắn ~30–45 giây'], ['medium', 'Vừa ~60–90 giây'], ['long', 'Dài ~2–3 phút']],
+  fields: [
+    { k: 'source', type: 'source', label: 'Câu chuyện / nội dung', modes: ['topic', 'text', 'link'] },
+    { k: 'facts', type: 'textarea', label: 'Thông tin bắt buộc (tuỳ chọn)', placeholder: 'Số liệu, tên người, sản phẩm, logo… phải xuất hiện đúng' },
+    { k: 'media', type: 'files', label: 'Ảnh / video / nhạc của bạn', accept: 'image/*,video/*,audio/*', hint: 'Tuỳ chọn: tư liệu thật, logo, bản thu giọng, nhạc' },
+  ],
+});
 
 export type UserTemplate = {
   id: string; name: string; desc: string; size: string; duration: number; shots: number; beats: number; poster: string;

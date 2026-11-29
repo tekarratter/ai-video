@@ -2,3 +2,5 @@ media/
 exports/
 .cache/
 project.json
+lemo-opuscar/
+lemo-opuscar.tmp-*/

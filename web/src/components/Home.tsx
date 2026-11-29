@@ -10,20 +10,21 @@ import { openArticle } from './ArticleDialog';
 import { openDub } from './DubDialog';
 import { openProjects } from './Projects';
 import { uploadFiles } from './LeftPanel';
-import { CATEGORIES, SIZE_LABEL, TEMPLATES, fromUserTemplate, type Field, type Template, type UserTemplate } from '../templates';
+import { SIZE_LABEL, TEMPLATES, fromUserTemplate, type Field, type Template, type UserTemplate } from '../templates';
 import { openClone, templatesChanged } from './CloneDialog';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 export const showHome = () => window.dispatchEvent(new Event('show-home'));
 export const showEditor = () => window.dispatchEvent(new Event('show-editor'));
+export const showTemplates = (tab?: 'builtin' | 'styles' | 'mine') => window.dispatchEvent(new CustomEvent('show-templates', { detail: tab }));
 
 const dims = (s: string) => s.split('x').map(Number) as [number, number];
 
 /** Demo videos built by tools/demos/build.mjs (web/public/demos/<id>.mp4 + .jpg, index.json). */
 type DemoInfo = { name: string; duration: number; size: string; video: boolean };
 let demosCache: Promise<Record<string, DemoInfo>> | null = null;
-function useDemos() {
+export function useDemos() {
   const [demos, setDemos] = useState<Record<string, DemoInfo>>({});
   useEffect(() => {
     demosCache ??= fetch('/demos/index.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
@@ -33,7 +34,7 @@ function useDemos() {
 }
 
 /** Templates the user made from reference videos (GET /api/templates), refreshed on 'templates-changed'. */
-function useUserTemplates() {
+export function useUserTemplates() {
   const [list, setList] = useState<Template[]>([]);
   useEffect(() => {
     const load = () => api('/api/templates').then((r) => setList((r.templates as UserTemplate[]).map(fromUserTemplate))).catch(() => {});
@@ -85,9 +86,35 @@ const TemplatePreview: React.FC<{ t: Template; play: boolean }> = ({ t, play }) 
     : <Thumbnail {...common} frameToDisplay={t.preview.frame ?? 60} errorFallback={() => <div className="tpl-thumb-empty">{t.icon}</div>} />;
 };
 
-const TemplateCard: React.FC<{ t: Template; demo?: DemoInfo; onPick: (t: Template) => void }> = ({ t, demo, onPick }) => {
+/** Library style card: poster, the demo film plays muted on hover. */
+const StyleThumb: React.FC<{ t: Template; play: boolean }> = ({ t, play }) => {
+  const s = t.style!;
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    if (play) { v.currentTime = Math.min(12, (s.dur || 20) / 3); v.play().catch(() => {}); } else v.pause();
+  }, [play, s.dur]);
+  return (
+    <>
+      {s.poster ? <img className="tpl-poster cover" src={s.poster} alt="" loading="lazy" /> : <div className="tpl-thumb-empty">{t.icon}</div>}
+      {play && s.video && <video ref={ref} className="tpl-poster cover style-hover" src={s.video} muted loop playsInline preload="none" />}
+      {s.imageGen && <span className="tpl-hot gen" title="Cần công cụ tạo ảnh AI (Codex CLI…) để vẽ">✦ Ảnh AI</span>}
+      <span className="tpl-demo">{s.num ? `#${s.num} · ` : ''}{s.en}</span>
+      {!!s.dur && <span className="tpl-size">phim mẫu {Math.round(s.dur)}s</span>}
+    </>
+  );
+};
+
+export const TemplateCard: React.FC<{ t: Template; demo?: DemoInfo; onPick: (t: Template) => void }> = ({ t, demo, onPick }) => {
   const [hover, setHover] = useState(false);
   const size = demo?.size || t.sizes[0];
+  if (t.style) return (
+    <button className="tpl-card" onClick={() => onPick(t)} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+      <div className="tpl-thumb"><StyleThumb t={t} play={hover} /></div>
+      <div className="tpl-meta"><b>{t.name}</b><span className="muted small">{t.desc}</span></div>
+    </button>
+  );
   return (
     <button className="tpl-card" onClick={() => onPick(t)} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
       <div className="tpl-thumb">
@@ -110,12 +137,9 @@ const TemplateCard: React.FC<{ t: Template; demo?: DemoInfo; onPick: (t: Templat
 export const Home: React.FC = () => {
   const projects = useStore((s) => s.projects);
   const active = useStore((s) => s.activeProject);
-  const [cat, setCat] = useState('all');
-  const [q, setQ] = useState('');
   const [pick, setPick] = useState<Template | null>(null);
   const demos = useDemos();
   const mine = useUserTemplates();
-  const galleryRef = useRef<HTMLDivElement>(null);
   useEffect(() => { api('/api/projects').then((r) => useStore.setState({ projects: r.projects, activeProject: r.active })).catch(() => {}); }, []);
 
   const choose = (t: Template) => {
@@ -127,8 +151,6 @@ export const Home: React.FC = () => {
     if (id !== active) { await flushSave(); rememberProject(); await api(`/api/projects/${id}/open`, 'POST').catch((e) => useStore.getState().toast(e.message, 'error')); }
     showEditor();
   };
-  const ql = q.trim().toLowerCase();
-  const list = [...mine, ...TEMPLATES].filter((t) => (cat === 'all' || t.cat === cat) && (!ql || `${t.name} ${t.desc}`.toLowerCase().includes(ql)));
   const recent = [...projects].sort((a: any, b: any) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 8);
 
   return (
@@ -164,9 +186,9 @@ export const Home: React.FC = () => {
             <span className="quick-icon">🎬</span>
             <b>Clone video mẫu</b><span>Tải video lên → phân tích luồng → template mới</span>
           </button>
-          <button className="quick-card hot" onClick={() => galleryRef.current?.scrollIntoView({ behavior: 'smooth' })}>
+          <button className="quick-card hot" onClick={() => showTemplates()}>
             <span className="quick-icon">⚡</span>
-            <b>Templates</b><span>{TEMPLATES.length} kiểu có sẵn{mine.length ? ` + ${mine.length} của bạn` : ''}</span>
+            <b>Chọn template</b><span>{TEMPLATES.length} kiểu dựng sẵn + ~100 phong cách phim{mine.length ? ` + ${mine.length} của bạn` : ''}</span>
           </button>
         </div>
 
@@ -189,24 +211,14 @@ export const Home: React.FC = () => {
           </>
         )}
 
-        <div ref={galleryRef} className="home-section"><b>Templates</b><div className="spacer" />
-          <input className="search tpl-search" placeholder="Tìm template…" value={q} onChange={(e) => setQ(e.target.value)} />
-        </div>
-        <div className="chip-row">
-          {CATEGORIES.map(([k, label, ic]) => (
-            <button key={k} className={`chip ${cat === k ? 'active' : ''}`} onClick={() => setCat(k)}>{ic} {label}</button>
-          ))}
+        <div className="home-section"><b>Template nổi bật</b><div className="spacer" />
+          <button className="link-btn" onClick={() => showTemplates('styles')}>🎞️ Phong cách phim</button>
+          <button className="link-btn" onClick={() => showTemplates()}>Xem tất cả template →</button>
         </div>
         <div className="tpl-grid">
-          {list.map((t) => <TemplateCard key={t.id} t={t} demo={demos[t.id]} onPick={choose} />)}
-          {cat === 'mine' && (
-            <button className="tpl-card tpl-new" onClick={() => openClone()}>
-              <div className="tpl-thumb"><div className="tpl-thumb-empty">🎬</div></div>
-              <div className="tpl-meta"><b>+ Template mới từ video</b><span className="muted small">Tải video bạn muốn học theo; máy phân tích cảnh, lời, nhịp và lưu thành template.</span></div>
-            </button>
-          )}
-          {!list.length && cat !== 'mine' && <div className="muted">Không có template phù hợp.</div>}
+          {[...mine.slice(0, 2), ...TEMPLATES.filter((t) => t.hot)].slice(0, 8).map((t) => <TemplateCard key={t.id} t={t} demo={demos[t.id]} onPick={choose} />)}
         </div>
+        <button className="btn home-more" onClick={() => showTemplates()}><Icon name="layers" /> Mở trang chọn template</button>
       </div>
       {pick && <TemplateDialog t={pick} demo={demos[pick.id]} onClose={() => setPick(null)} />}
     </div>
@@ -218,7 +230,7 @@ const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } ca
 const SOURCE_LABEL = { link: 'Link', text: 'Văn bản', topic: 'Chủ đề' } as const;
 
 /** Form for one template: creates the project, uploads the files, then hands Claude the brief. */
-const TemplateDialog: React.FC<{ t: Template; demo?: DemoInfo; onClose: () => void }> = ({ t, demo, onClose }) => {
+export const TemplateDialog: React.FC<{ t: Template; demo?: DemoInfo; onClose: () => void }> = ({ t, demo, onClose }) => {
   const { voices } = useVoices();
   const [vals, setVals] = useState<Record<string, string>>({});
   const [files, setFiles] = useState<Record<string, File[]>>({});
@@ -271,7 +283,7 @@ const TemplateDialog: React.FC<{ t: Template; demo?: DemoInfo; onClose: () => vo
     lsSet('aiv.tpl.lang', lang); lsSet('aiv.tpl.voice', voice); lsSet('aiv.tpl.voice2', voice2);
     try {
       const [w, h] = dims(size);
-      const title = name.trim() || vals.headline?.trim() || vals.show?.trim() || t.name;
+      const title = name.trim() || vals.headline?.trim() || vals.show?.trim() || (t.style && mode === 'topic' && vals.source?.trim().slice(0, 60)) || t.name;
       if (newProject) {
         setBusy('Đang tạo dự án…');
         await flushSave(); rememberProject();
@@ -289,7 +301,10 @@ const TemplateDialog: React.FC<{ t: Template; demo?: DemoInfo; onClose: () => vo
           setTimeout(() => { if (check()) { unsub(); resolve(); } }, 1500);
         });
       }
-      const lines = [t.user
+      const st = t.style;
+      const lines = [st
+        ? `Tạo video theo phong cách phim "${st.en}" (${t.name}) của thư viện Lemo-Opuscar — làm theo mục "## Template: ${t.recipe}" trong CLAUDE.md. Đọc lemo-opuscar/styles/${st.slug}/STYLE.md (bất biến của phong cách: hình, màu, chữ, chuyển động, âm thanh, lỗi cần tránh) trước khi làm; câu chuyện, cấu trúc và cảnh là của bạn dựng theo nội dung dưới đây.${st.imageGen ? ' Phong cách này cần công cụ tạo ảnh — nếu máy không có, báo tôi trước khi làm.' : ''}`
+        : t.user
         ? `Tạo video theo template tự tạo "${t.name}" — làm theo mục "Template: Mẫu tự tạo (clone video)" trong CLAUDE.md: đọc templates/${t.id}/TEMPLATE.md (công thức: luồng, nhịp cắt, màu), ANALYSIS.md và xem các ảnh templates/${t.id}/reference/sheet-*.jpg trước khi làm. Giữ cấu trúc, thay toàn bộ nội dung.`
         : `Tạo video theo template "${t.name}" — làm theo mục "## Template: ${t.recipe}" trong CLAUDE.md (đọc lại mục đó và "Video templates" trước khi làm).`];
       if (srcField && (vals.source || '').trim()) lines.push(`- ${SOURCE_LABEL[mode]}: ${(vals.source || '').trim()}`);
@@ -323,7 +338,7 @@ const TemplateDialog: React.FC<{ t: Template; demo?: DemoInfo; onClose: () => vo
         </div>
         <div className="tpl-modal-body">
           <div className="tpl-modal-side">
-            <div className="tpl-modal-preview">{t.user ? <img className="tpl-poster" src={t.user.poster} alt="" /> : demo?.video ? <DemoVideo id={t.id} info={demo} play controls /> : <TemplatePreview t={{ ...t, sizes: [size] }} play />}</div>
+            <div className="tpl-modal-preview">{t.style ? (t.style.video ? <video className="demo-video" src={t.style.video} poster={t.style.poster} controls autoPlay playsInline preload="auto" /> : <img className="tpl-poster" src={t.style.poster} alt="" />) : t.user ? <img className="tpl-poster" src={t.user.poster} alt="" /> : demo?.video ? <DemoVideo id={t.id} info={demo} play controls /> : <TemplatePreview t={{ ...t, sizes: [size] }} play />}</div>
             {t.user && (
               <>
                 <div className="tpl-flow">{t.user.flow.map((b) => <span key={b.i} title={b.sample} style={{ flex: Math.max(0.04, b.share) }} className={`r-${b.role}`}>{b.label}</span>)}</div>
@@ -338,6 +353,16 @@ const TemplateDialog: React.FC<{ t: Template; demo?: DemoInfo; onClose: () => vo
                     try { await api(`/api/templates/${t.id}`, 'DELETE'); templatesChanged(); onClose(); } catch (e: any) { setErr(e.message); }
                   }}>Xoá template</button>
                 </div>
+              </>
+            )}
+            {t.style && (
+              <>
+                <div className="small"><b>{t.style.en}</b>{t.style.num ? <span className="muted"> · #{t.style.num}</span> : null}</div>
+                {t.style.film && <div className="muted small">Phim mẫu: <i>{t.style.film}</i>{t.style.dur ? ` · ${Math.round(t.style.dur)}s` : ''}</div>}
+                {!!(t.style.vi?.uses || t.style.uses).length && <div className="char-chips">{(t.style.vi?.uses || t.style.uses).map((u) => <span key={u} className="char-chip">{u}</span>)}</div>}
+                {t.style.imageGen && <div className="small warn-box">✦ Phong cách này vẽ hình bằng công cụ tạo ảnh AI (Codex CLI hoặc tương tự). Không có thì Claude không làm được.</div>}
+                <a className="link-btn" href={t.style.page} target="_blank" rel="noreferrer">Xem trang phong cách (Lemo-Opuscar) ↗</a>
+                <div className="muted small">Bản mô tả phong cách: Lemo-Opuscar, giấy phép CC BY-NC 4.0 (phi thương mại).</div>
               </>
             )}
             {demo && !t.user && (
