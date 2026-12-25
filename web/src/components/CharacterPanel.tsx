@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Player } from '@remotion/player';
+import { ComponentTile } from './Player';
 import { components } from '@custom';
 import { CHARACTER_ACTIONS, CHARACTER_EXPRESSIONS, CHARACTER_PRESETS, resolveLook, type Look } from '@custom/tpl/Character3D';
 import { newId } from '../../../shared/timeline.js';
@@ -69,7 +69,6 @@ export const CharacterPanel: React.FC = () => {
   const set = (patch: Partial<Cfg>) => setCfg((c) => ({ ...c, ...patch }));
 
   const preview = useMemo(() => ({ ...propsOf(cfg, cfg.background === 'none' ? 'stage' : cfg.background), voiceName: undefined, enter: 'none', size: 0.8, y: 0.95 }), [cfg]);
-  const Comp = (components as any).Character3D;
 
   const add = (where: 'sequence' | 'overlay') => {
     const bg = where === 'sequence' ? (cfg.background === 'none' ? 'stage' : cfg.background) : 'none';
@@ -123,11 +122,8 @@ export const CharacterPanel: React.FC = () => {
   return (
     <div className="panel-body chars">
       <div className="char-preview">
-        {Comp && (
-          <Player component={Comp} inputProps={preview} compositionWidth={540} compositionHeight={540} fps={fps} durationInFrames={Math.round(fps * 4)}
-            autoPlay loop controls={false} acknowledgeRemotionLicense style={{ width: '100%', height: '100%' }}
-            errorFallback={() => <div className="player-error">Không hiển thị được 3D (trình duyệt tắt WebGL?)</div>} />
-        )}
+        <ComponentTile component="Character3D" props={preview} width={540} height={540} fps={fps} durationInFrames={Math.round(fps * 4)} play style={{ width: '100%', height: '100%' }}
+          errorFallback={() => <div className="player-error">Không hiển thị được 3D (trình duyệt tắt WebGL?)</div>} />
       </div>
       {editing && (
         <div className="char-editing">

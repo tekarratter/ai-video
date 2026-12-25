@@ -1,5 +1,5 @@
-// Shared timeline model: used by the web editor, the Remotion composition and the CLI tools.
-// All times in project.json are in SECONDS. Remotion converts to frames at render time.
+// Shared timeline model: used by the web editor, the Motion Canvas engine, the renderer and the CLI tools.
+// All times in project.json are in SECONDS. The engine converts to frames.
 
 export const TRANSITIONS = ['none', 'fade', 'slide', 'wipe', 'flip', 'clock-wipe'];
 export const TEXT_ANIMATIONS = ['none', 'fade', 'slide-up', 'slide-down', 'slide-left', 'slide-right', 'scale', 'typewriter', 'blur',
@@ -155,6 +155,30 @@ export function projectDuration(project) {
   }
   for (const c of project.subtitles?.cues || []) end = Math.max(end, c.end);
   return Math.max(end, 1);
+}
+
+/**
+ * Everything audible, in timeline seconds: audio clips, the sound of video clips and of components that play a video
+ * with sound (BlurFrame). The preview player and the export mix (server/audio.mjs) both use this list.
+ * @returns {{ id: string, path: string, start: number, duration: number, in: number, speed: number, volume: number, fadeIn: number, fadeOut: number }[]}
+ */
+export function clipSounds(project) {
+  const fps = project.settings?.fps || 30, q = (t) => Math.round(t * fps) / fps;
+  const out = [];
+  for (const track of project.tracks) {
+    if (track.hidden || track.muted) continue;
+    for (const l of layoutTrack(track, project)) {
+      const c = l.clip, a = c.assetId ? assetById(project, c.assetId) : null;
+      const base = { id: c.id, start: q(l.start), duration: Math.max(1 / fps, q(l.duration)), in: q(c.in ?? 0), speed: c.speed || 1, volume: c.volume ?? 1, fadeIn: 0, fadeOut: 0 };
+      if (track.type === 'audio') {
+        if (a) out.push({ ...base, path: a.path, volume: base.volume * (track.volume ?? 1), fadeIn: c.fadeIn ?? 0, fadeOut: c.fadeOut ?? 0 });
+      } else if (c.kind === 'component') {
+        const p = c.props || {};
+        if (c.component === 'BlurFrame' && p.video) out.push({ ...base, path: String(p.video).replace(/^\//, ''), in: Number(p.start) || 0, speed: 1, volume: p.volume ?? 1 });
+      } else if (a?.type === 'video' && a.hasAudio !== false && !['text', 'solid', 'image'].includes(c.kind)) out.push({ ...base, path: a.path });
+    }
+  }
+  return out.filter((x) => x.volume > 0);
 }
 
 export function findClip(project, clipId) {

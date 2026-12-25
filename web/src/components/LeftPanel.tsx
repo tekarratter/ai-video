@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { components, componentDefaults } from '@custom';
-import { Player, Thumbnail } from '@remotion/player';
+import { ComponentTile } from './Player';
 import { newId, layoutTrack, projectDuration } from '../../../shared/timeline.js';
 import { toggleLayout, useStore, type Project, type Upload } from '../store';
 import { currentTime } from '../player';
@@ -259,10 +259,9 @@ export function addComponentClip(name: string, where: 'sequence' | 'overlay' = '
 const MotionCard: React.FC<{ name: string }> = ({ name }) => {
   const { width, height, fps } = useStore((s) => s.project.settings);
   const [hover, setHover] = useState(false);
-  const Comp = (components as Record<string, React.FC<any>>)[name];
   const props = (componentDefaults as any)?.[name] || {};
   const dur = Math.round(fps * 4);
-  const common = { component: Comp, compositionWidth: width, compositionHeight: height, fps, durationInFrames: dur, inputProps: props, style: { width: '100%', height: '100%' } };
+  const err = () => <div className="player-error">Lỗi</div>;
   return (
     <div className="motion-item">
       <div
@@ -274,9 +273,7 @@ const MotionCard: React.FC<{ name: string }> = ({ name }) => {
         title="Rê chuột để xem chuyển động · bấm đúp để mở"
         onDoubleClick={() => useStore.setState({ openComp: name })}
       >
-        {hover
-          ? <Player {...common} autoPlay loop controls={false} acknowledgeRemotionLicense errorFallback={() => <div className="player-error">Lỗi</div>} />
-          : <Thumbnail {...common} frameToDisplay={Math.round(fps * 1.5)} errorFallback={() => <div className="player-error">Lỗi</div>} />}
+        <ComponentTile component={name} props={props} width={width} height={height} fps={fps} durationInFrames={dur} frame={Math.round(fps * 1.5)} play={hover} style={{ width: '100%', height: '100%' }} errorFallback={err} />
         {!hover && <span className="motion-play"><Icon name="play" size={12} /></span>}
       </div>
       <div className="motion-name" onClick={() => useStore.setState({ openComp: name })} title="Mở để xem/sửa">{name}</div>
@@ -504,7 +501,7 @@ export const LeftPanel: React.FC = () => {
 
       {tab === 'motion' && (
         <div className="panel-body">
-          <div className="muted small" style={{ marginBottom: 8 }}>Component Remotion trong <code>workspace/custom</code>. Bấm để thêm vào timeline, hoặc nhờ Claude tạo mẫu mới.</div>
+          <div className="muted small" style={{ marginBottom: 8 }}>Component Motion Canvas trong <code>workspace/custom</code>. Bấm để thêm vào timeline, hoặc nhờ Claude tạo mẫu mới.</div>
           <div className="motion-grid">
             {Object.keys(components).map((name) => <MotionCard key={name} name={name} />)}
           </div>

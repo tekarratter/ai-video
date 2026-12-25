@@ -270,7 +270,10 @@ export function restoreUnpacked(dir, { name, claudeDir } = {}) {
   const notes = [];
   // motion components: add the ones this install doesn't have; never overwrite local edits
   const csrc = path.join(dir, 'custom');
-  if (fs.existsSync(csrc)) {
+  // a backup made by version 0.x: its components are written for Remotion and would break the preview
+  const remotion = fs.existsSync(csrc) && fs.readdirSync(csrc, { recursive: true }).some((f) => /\.tsx?$/.test(f) && /from ['"](remotion|@remotion\/)/.test(fs.readFileSync(path.join(csrc, f), 'utf8')));
+  if (remotion) notes.push('bỏ qua motion component viết cho Remotion trong file sao lưu; component tự viết cần viết lại cho Motion Canvas');
+  else if (fs.existsSync(csrc)) {
     const cdst = path.join(WORKSPACE, 'custom');
     let added = 0, differ = 0;
     for (const f of fs.readdirSync(csrc, { recursive: true })) {

@@ -1,8 +1,8 @@
-// Custom Remotion components (motion graphics). Register each one in `components`, then use it on the timeline:
+// Custom Motion Canvas components (motion graphics). Register each one in `components`, then use it on the timeline:
 //   { "kind": "component", "component": "TitleCard", "props": { ... }, "duration": 4 }
 // Both the editor preview (Vite HMR) and the renderer import this file.
-import type React from 'react';
-import './fonts';
+import type { Component } from '@engine';
+
 import { templateComponents, templateDefaults } from './tpl';
 import { TitleCard } from './TitleCard';
 import { LowerThird } from './LowerThird';
@@ -38,7 +38,7 @@ import { FilmLeader } from './FilmLeader';
 import { RetroTitle } from './RetroTitle';
 import { MemorialTitle } from './MemorialTitle';
 
-export const components: Record<string, React.FC<any>> = {
+export const components: Record<string, Component> = {
   ...templateComponents,
   TitleCard,
   LowerThird,

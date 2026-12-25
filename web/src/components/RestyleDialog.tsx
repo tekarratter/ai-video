@@ -3,6 +3,7 @@ import { flushSave, useStore } from '../store';
 import { api } from './Account';
 import { Icon } from './Icon';
 import { askClaude } from './ChatPanel';
+import { StyleLicense } from './StyleLicense';
 import { fold, useStyles } from './TemplatesPage';
 import { STYLE_CATEGORIES, styleName, type FilmStyle } from '../templates';
 
@@ -125,6 +126,7 @@ const RestyleBody: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                 <div><b>{styleName(sel)}</b> <span className="muted small">· {sel.en}</span></div>
                 <div className="muted small">{sel.vi?.line || sel.line}</div>
                 <div className="char-chips">{(sel.vi?.uses || sel.uses).map((u) => <span key={u} className="char-chip">{u}</span>)}</div>
+                <StyleLicense name={sel.en} onAsk={onClose} />
                 {sel.imageGen && <div className="small warn-box">✦ Cần công cụ tạo ảnh AI (Codex CLI…). Không có thì Claude sẽ báo lại.</div>}
               </>
             ) : <div className="restyle-empty muted">← Chọn một phong cách để xem phim mẫu</div>}

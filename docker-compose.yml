@@ -14,11 +14,11 @@ services:
       TZ: Asia/Ho_Chi_Minh
       # mật khẩu admin cho LẦN CHẠY ĐẦU (sau đó đổi trong app)
       AIV_ADMIN_PASSWORD: ${AIV_ADMIN_PASSWORD:-Hoang2026}
-      # render: số frame xử lý song song (tăng nếu máy nhiều RAM)
-      RENDER_CONCURRENCY: ${RENDER_CONCURRENCY:-1}
-      # render trên máy ít RAM: chờ frame lâu hơn, bộ đệm video nhỏ hơn
+      # render: auto | nvidia | intel | apple | cpu  (đổi được trong app: Phần cứng render)
+      RENDER_HARDWARE: ${RENDER_HARDWARE:-auto}
+      # số trang dựng song song, 0 = tự động; máy ít RAM thì đặt 1 hoặc 2
+      RENDER_CONCURRENCY: ${RENDER_CONCURRENCY:-0}
       RENDER_TIMEOUT_MS: ${RENDER_TIMEOUT_MS:-600000}
-      RENDER_VIDEO_CACHE_MB: ${RENDER_VIDEO_CACHE_MB:-256}
       RENDER_MAX_SCENE_SEC: ${RENDER_MAX_SCENE_SEC:-15}
       RENDER_PARTS_DAYS: ${RENDER_PARTS_DAYS:-14}
       PREVIEW_PROXY: ${PREVIEW_PROXY:-1}
@@ -29,7 +29,16 @@ services:
       - workspace:/app/workspace          # dự án, media, video xuất
       - home:/home/node                   # tài khoản app, đăng nhập Claude Code, lịch sử chat, cache model
       - ./library/music:/app/library/music  # nhạc riêng (bỏ file mp3 vào đây)
-    shm_size: "1gb"                       # Chrome (render) cần shared memory
+    shm_size: "2gb"                       # Electron (render) cần shared memory
+    # GPU NVIDIA (cần nvidia-container-toolkit trên máy chủ): bỏ dấu # ở 5 dòng dưới
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - { driver: nvidia, count: 1, capabilities: [gpu, video, utility] }
+    # Intel Quick Sync (Linux): bỏ dấu # ở 2 dòng dưới
+    # devices:
+    #   - /dev/dri:/dev/dri
 
 volumes:
   workspace:

@@ -1,4 +1,4 @@
-﻿# Cài AI Video Studio trên Windows: npm, venv Python (bản CPU), Chrome headless cho Remotion.
+﻿# Cài AI Video Studio trên Windows: npm, venv Python (bản CPU), Electron cho seek2mp4 (render).
 #   powershell -ExecutionPolicy Bypass -File scripts\windows\setup.ps1
 param([switch]$Force)
 . "$PSScriptRoot\common.ps1"
@@ -11,9 +11,9 @@ if (-not $Force -and (Test-SetupDone)) { Write-Step 'Đã cài đặt (dùng -Fo
 
 # --- Node ---
 $node = Get-Command node -ErrorAction SilentlyContinue
-if (-not $node) { throw 'Chưa có Node.js (>= 20). Cài: winget install OpenJS.NodeJS.LTS' }
-$nodeMajor = [int]((node --version).TrimStart('v').Split('.')[0])
-if ($nodeMajor -lt 20) { throw "Node $(node --version) quá cũ, cần >= 20." }
+if (-not $node) { throw 'Chưa có Node.js (>= 22.12). Cài: winget install OpenJS.NodeJS.LTS' }
+$nodeVersion = [version]((node --version).TrimStart('v'))
+if ($nodeVersion -lt [version]'22.12.0') { throw "Node $(node --version) quá cũ, cần >= 22.12." }
 Write-Step "Node $(node --version), ffmpeg: $((Get-Command ffmpeg).Source)"
 
 # --- npm ---
@@ -45,10 +45,10 @@ Write-Step 'Cài gói Python (faster-whisper bản CPU, Pillow, yt-dlp)…'
 if ($LASTEXITCODE -ne 0) { throw 'pip install lỗi' }
 & $VenvPython -c "import faster_whisper, ctranslate2, PIL; print('faster-whisper', faster_whisper.__version__, '| CUDA devices:', ctranslate2.get_cuda_device_count())"
 
-# --- Chrome headless cho Remotion (tải một lần) ---
-Write-Step 'Tải Chrome headless shell cho Remotion (nếu chưa có)…'
-npx --no-install remotion browser ensure
-if ($LASTEXITCODE -ne 0) { Write-Warn 'Chưa tải được Chrome headless; lần render đầu Remotion sẽ tự tải.' }
+# --- seek2mp4: tải Electron (một lần, ~160 MB), kiểm tra GPU và render thử 1 giây ---
+Write-Step 'Chuẩn bị bộ render seek2mp4…'
+npx --no-install seek2mp4 setup
+if ($LASTEXITCODE -ne 0) { Write-Warning 'Bộ render chưa sẵn sàng. Xem lỗi ở trên rồi chạy lại: npx seek2mp4 setup' }
 
 New-Item -ItemType Directory -Force (Join-Path $Root 'logs') | Out-Null
 Set-Content -Path (Join-Path $Venv '.setup-ok') -Value (Get-Date -Format o) -Encoding ascii

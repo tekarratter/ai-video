@@ -7,7 +7,8 @@ const API = `http://localhost:${process.env.PORT || 3001}`;
 export default defineConfig({
   root: 'web',
   plugins: [
-    react(),
+    // only the web UI is React; engine/ and workspace/custom/ are Motion Canvas (their JSX pragma picks its runtime)
+    react({ exclude: [/\/engine\//, /\/workspace\/custom\//, /node_modules/] }),
     {
       // big uploads go through this proxy: lift Node's default 5-minute request timeout
       name: 'no-request-timeout',
@@ -16,7 +17,7 @@ export default defineConfig({
       },
     },
   ],
-  resolve: { alias: { '@custom': path.resolve(__dirname, 'workspace/custom') } },
+  resolve: { alias: { '@custom': path.resolve(__dirname, 'workspace/custom'), '@engine': path.resolve(__dirname, 'engine') } },
   server: {
     host: true,
     allowedHosts: true, // allow access via any hostname (LAN name, Tailscale MagicDNS, reverse proxy)

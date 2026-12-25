@@ -49,7 +49,7 @@ ffmpeg không cần nằm sẵn trong PATH. Script tự tìm ffmpeg ở các ch�
    - `av<17`: faster-whisper 1.2 lỗi với PyAV 17 trở lên (`metadata_errors`).
    - `Pillow` và `pillow-heif` để đổi ảnh HEIC.
    - `yt-dlp`.
-3. **Chrome headless shell** cho Remotion render.
+3. **Electron** cho seek2mp4 (bộ render, khoảng 160 MB), kèm một lần render thử.
 
 Không cài gì vào Python hệ thống.
 
@@ -68,7 +68,7 @@ Không cài gì vào Python hệ thống.
   | Biến | Mặc định | Ý nghĩa |
   |---|---|---|
   | `WHISPER_THREADS`, `OMP_NUM_THREADS` | số lõi vật lý | Luồng cho nhận dạng giọng nói |
-  | `RENDER_CONCURRENCY` | ~ luồng/4, giới hạn theo RAM | Số tab Chrome render song song |
+  | `RENDER_CONCURRENCY` | 0 (tự động) | Số trang dựng song song khi render |
   | `PROXY_THREADS` | ½ số luồng | ffmpeg tạo bản xem trước |
   | `WHISPER_MODEL` | `small` | Đổi sang `tiny` hoặc `base` nếu máy chậm |
 
@@ -105,7 +105,7 @@ Lệnh này tạo workspace tạm ở `.smoke-thử nghiệm\` trong repo (đã 
 2. Nhập ảnh, giọng đọc và video có tên tiếng Việt.
 3. ffmpeg lấy khung hình và tạo bảng khung hình có chữ.
 4. Whisper nhận dạng giọng tiếng Việt trên CPU, model `tiny`.
-5. Remotion render nháp 4 giây ra MP4.
+5. Render nháp 4 giây ra MP4.
 6. Sao lưu dự án ra `.zip`, giữ nguyên tên tiếng Việt.
 
 Workspace thật không bị đụng tới.

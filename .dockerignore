@@ -13,3 +13,5 @@ workspace/.cache
 workspace/project.json
 workspace/*.tmp
 **/.DS_Store
+.runtime
+workspace/lemo-opuscar

@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Player, type PlayerRef } from '@remotion/player';
-import { components } from '@custom';
-import { Main } from '../../../remotion/Main';
-import { applySafeZone, layoutTrack, projectDuration, SAFE_ZONES } from '../../../shared/timeline.js';
+import { componentDefaults, components } from '@custom';
+import { componentStage, projectStage } from '../../../engine/Main';
+import { applySafeZone, clipSounds, layoutTrack, normalizeProject, projectDuration, SAFE_ZONES } from '../../../shared/timeline.js';
 import { useStore } from '../store';
 import { player, seek, togglePlay } from '../player';
 import { Icon } from './Icon';
+import { Player, type PlayerHandle } from './Player';
 import { api } from './Account';
 
 /* Light preview: heavy videos play from small copies the server makes in the background (≤960 px,
@@ -153,7 +153,7 @@ export const Preview: React.FC = () => {
   const openComp = useStore((s) => s.openComp);
   const hiddenTracks = useStore((s) => s.hiddenTracks);
   const playbackRate = useStore((s) => s.playbackRate);
-  const ref = useRef<PlayerRef>(null);
+  const ref = useRef<PlayerHandle>(null);
   const box = useRef<HTMLDivElement>(null);
   const activeProject = useStore((s) => s.activeProject);
   const [nativeFull, setFull] = useState(false);
@@ -164,7 +164,7 @@ export const Preview: React.FC = () => {
   const isFull = nativeFull || pseudoFull;
   const { width, height, fps } = project.settings;
   const isMain = openComp === 'Main';
-  const Custom = (components as Record<string, React.FC<any>>)[openComp]; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const known = openComp in components;
 
   const duration = isMain ? Math.max(1, Math.round(projectDuration(project) * fps)) : 150;
   const safePreview = useStore((s) => s.safePreview);
@@ -179,22 +179,24 @@ export const Preview: React.FC = () => {
     return zone ? { project: applySafeZone(p, zone), mediaBase: '', hiddenTracks, safeGuide: zone } : { project: p, mediaBase: '', hiddenTracks };
   }, [project, hiddenTracks, safePreview, proxies]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const make = useMemo(() => (isMain
+    ? () => projectStage(inputProps)
+    : () => componentStage(openComp, (componentDefaults as Record<string, any>)[openComp] || {}, { width, height, fps, durationInFrames: duration, background: '#000' })), // eslint-disable-line @typescript-eslint/no-explicit-any
+  [isMain, inputProps, openComp, width, height, fps, duration]);
+  // sound comes from the same (light) files as the picture; a track hidden in the timeline is silent too
+  const sounds = useMemo(() => {
+    if (!isMain) return [];
+    const p = normalizeProject(structuredClone(inputProps.project));
+    p.tracks = p.tracks.filter((t: any) => !hiddenTracks.includes(t.id)); // eslint-disable-line @typescript-eslint/no-explicit-any
+    return clipSounds(p);
+  }, [isMain, inputProps, hiddenTracks]);
+
   useEffect(() => {
     const p = ref.current;
     if (!p) return;
     player.ref = p;
-    const onFrame = (e: { detail: { frame: number } }) => useStore.setState({ frame: e.detail.frame });
-    const onPlay = () => useStore.setState({ playing: true });
-    const onPause = () => useStore.setState({ playing: false });
-    p.addEventListener('frameupdate', onFrame);
-    p.addEventListener('play', onPlay);
-    p.addEventListener('pause', onPause);
     p.seekTo(Math.min(useStore.getState().frame, duration - 1));
-    return () => {
-      p.removeEventListener('frameupdate', onFrame);
-      p.removeEventListener('play', onPlay);
-      p.removeEventListener('pause', onPause);
-    };
+    return () => { useStore.setState({ playing: false }); };
   }, [openComp]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // switching project restores its playhead
@@ -251,24 +253,22 @@ export const Preview: React.FC = () => {
         {isMain ? <FormatPicker /> : <span className="muted small">{width}×{height} · {fps}fps</span>}
       </div>
       <div className="stage">
-        {isMain || Custom ? (
+        {isMain || known ? (
           <Player
             key={openComp}
             ref={ref}
-            component={(isMain ? Main : Custom) as React.FC<any>} // eslint-disable-line @typescript-eslint/no-explicit-any
-            inputProps={isMain ? inputProps : {}}
-            playbackRate={playbackRate}
-            durationInFrames={duration}
+            make={make}
+            width={width}
+            height={height}
             fps={fps}
-            compositionWidth={width}
-            compositionHeight={height}
+            durationInFrames={duration}
+            sounds={sounds}
+            playbackRate={playbackRate}
+            onFrame={(frame) => useStore.setState({ frame })}
+            onPlaying={(playing) => useStore.setState({ playing })}
+            onDoubleClick={toggleFull}
             style={{ width: '100%', height: '100%' }}
-            acknowledgeRemotionLicense
-            clickToPlay={false}
-            doubleClickToFullscreen
-            spaceKeyToPlayOrPause={false}
-            loop
-            errorFallback={({ error }) => <div className="player-error">Lỗi preview: {error.message}</div>}
+            errorFallback={(error) => <div className="player-error">Lỗi preview: {error.message}</div>}
           />
         ) : (
           <div className="player-error">Không tìm thấy component “{openComp}”</div>
@@ -282,7 +282,7 @@ export const Preview: React.FC = () => {
           <Icon name={isFull ? 'fsexit' : 'fullscreen'} size={16} />
         </button>
       </div>
-      {(isMain || !!Custom) && <SeekBar durationFrames={duration} />}
+      {(isMain || known) && <SeekBar durationFrames={duration} />}
     </div>
   );
 };

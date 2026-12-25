@@ -212,7 +212,7 @@ export function createMcpServer({ base, fileLink }) {
   };
 
   const server = new McpServer({ name: 'ai-video', title: 'AI Video Studio', version: VERSION }, {
-    instructions: `AI Video Studio — trình dựng video (Remotion) có Claude dựng phim bên trong ("editor").
+    instructions: `AI Video Studio — trình dựng video (Motion Canvas) có Claude dựng phim bên trong ("editor").
 Hai cách làm:
 1. Giao việc cho editor (khuyên dùng): make_video (từ tài liệu Word/PDF, link bài viết, văn bản hoặc chủ đề) hoặc
    ask_editor (mọi yêu cầu sửa video bằng lời). Việc dài: gọi editor_reply để chờ tiếp, preview_frame để xem kết quả.

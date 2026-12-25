@@ -1,0 +1,51 @@
+# Giấy phép của các thành phần bên thứ ba
+
+Mã nguồn của AI Video Studio theo giấy phép **Apache-2.0** (file `LICENSE`). Các thành phần dưới đây giữ giấy phép riêng của tác giả.
+Đây là bản tổng hợp để tra cứu, không phải tư vấn pháp lý.
+
+## Dựng và render video
+
+| Thành phần | Giấy phép | Ghi chú |
+|---|---|---|
+| [Motion Canvas](https://github.com/motion-canvas/motion-canvas) 3.17.2 (`core`, `2d`) | MIT | Miễn phí, không giới hạn số người trong công ty |
+| [seek2mp4](https://www.npmjs.com/package/seek2mp4) 0.2.10 | Apache-2.0 | Bộ render. [Bản fork của repo này](https://github.com/tekarratter/seek2mp4) là 0.2.9; app dùng bản mới hơn trên npm |
+| Electron 45 | MIT | seek2mp4 dùng để vẽ khung hình; có kèm Chromium và các giấy phép của Chromium |
+| three.js | MIT | Nhân vật 3D |
+| FFmpeg | LGPL / GPL | **Không** đi kèm repo, dùng bản cài trên máy (Docker cài từ Debian). Bản có x264 theo GPL |
+
+App **không còn dùng Remotion** từ phiên bản 1.0.0, nên không cần Remotion Company License.
+
+H.264 có thể liên quan tới bằng sáng chế (Via LA) khi phân phối video ở quy mô lớn. Điều này đúng với mọi công cụ xuất H.264.
+
+## Thư viện npm khác
+
+React, Vite, esbuild, Express, Zustand, xterm.js, chokidar, multer, ws, zod, MCP SDK: MIT. linkedom: ISC. Readability: Apache-2.0.
+Các gói phụ thuộc gián tiếp theo MIT, ISC, BSD hoặc Apache-2.0; riêng dữ liệu `caniuse-lite` (chỉ dùng lúc build) theo CC BY 4.0.
+Xem đủ danh sách: `npm ls --all`, file giấy phép nằm trong từng thư mục `node_modules/<gói>`.
+
+## Font chữ (`engine/fonts/files/`)
+
+Tải từ Google Fonts: Be Vietnam Pro, Inter, Montserrat, Playfair Display, Patrick Hand, Itim, Noto Serif, Anton, Arimo, Tinos, Cousine.
+Tất cả theo SIL Open Font License 1.1. Dùng trong video thương mại được.
+
+## Phong cách phim Lemo-Opuscar: **không dùng thương mại**
+
+[Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) không nằm trong repo này; app tải về khi mở thư viện phong cách. Giấy phép của họ:
+
+- File mô tả phong cách (`STYLE.md`, `DIRECTOR.md`…): **CC BY-NC 4.0**, chỉ dùng phi thương mại và phải ghi công.
+- Ảnh poster: CC BY 4.0. Mã nguồn: MIT.  `docs/images/license.jpg` có hiện một số poster này.
+
+Công ty muốn dùng cho video kinh doanh nên xin phép tác giả, hoặc dùng các template dựng sẵn của app. App hiện thông báo này mỗi khi chọn một phong cách.
+
+## Ảnh, video, nhạc trong demo
+
+- Ảnh: Flickr / Wikimedia Commons, giấy phép CC BY, CC BY-SA hoặc CC0. Tên tác giả và link từng ảnh: `tools/demos/sources.json`.
+- Video: Big Buck Bunny © Blender Foundation, CC BY 3.0.
+- Nhạc: Kevin MacLeod (incompetech.com), CC BY 4.0. Dùng trong video đăng công khai phải ghi công.
+
+Ảnh CC BY-SA yêu cầu chia sẻ bản phái sinh theo cùng giấy phép. Nên thay ảnh demo bằng ảnh của bạn trước khi đăng video.
+
+## Mô hình AI và dịch vụ (cài riêng, không nằm trong repo)
+
+VieNeu-TTS, Kokoro, faster-whisper, yt-dlp và Claude Code có giấy phép và điều khoản riêng. Kiểm tra trang của từng dự án,
+nhất là giấy phép của **mô hình giọng đọc**, trước khi dùng cho video thương mại.

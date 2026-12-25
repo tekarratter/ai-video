@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Downloads the Vietnamese-capable Google fonts into remotion/fonts/ (woff2 + fonts.css), so preview
+// Downloads the Vietnamese-capable Google fonts into engine/fonts/ (woff2 + fonts.css), so preview
 // and render (also in Docker without internet) never fall back to a font that lacks "ồ", "ữ"…
 // Re-run after changing FAMILIES: node scripts/fetch-fonts.mjs
 import fs from 'node:fs';
@@ -7,9 +7,10 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const OUT = path.join(ROOT, 'remotion', 'fonts');
+const OUT = path.join(ROOT, 'engine', 'fonts');
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 const SUBSETS = ['vietnamese', 'latin-ext', 'latin'];
+const EMOJI = 'Noto Color Emoji'; // split by Google into numbered parts, all kept: servers often have no emoji font
 
 // [Google family, axes, names it is registered as]
 const FAMILIES = [
@@ -24,6 +25,7 @@ const FAMILIES = [
   ['Arimo', 'ital,wght@0,400;0,700;1,400;1,700', ['Arial', 'Helvetica']],
   ['Tinos', 'ital,wght@0,400;0,700;1,400;1,700', ['Times New Roman', 'Times']],
   ['Anton', 'wght@400', ['Impact']],
+  [EMOJI, '', [EMOJI]],
   ['Cousine', 'ital,wght@0,400;0,700;1,400;1,700', ['Courier New', 'Courier', 'VN Mono']],
 ];
 
@@ -31,13 +33,13 @@ fs.mkdirSync(path.join(OUT, 'files'), { recursive: true });
 const css = [];
 const used = new Set();
 for (const [family, axes, names] of FAMILIES) {
-  const url = `https://fonts.googleapis.com/css2?family=${family.replace(/ /g, '+')}:${axes}&display=block`;
+  const url = `https://fonts.googleapis.com/css2?family=${family.replace(/ /g, '+')}${axes && `:${axes}`}&display=block`;
   const res = await fetch(url, { headers: { 'User-Agent': UA } });
   if (!res.ok) throw new Error(`${family}: HTTP ${res.status}`);
   const text = await res.text();
-  for (const m of text.matchAll(/\/\* ([\w-]+) \*\/\s*@font-face \{([^}]*)\}/g)) {
-    const [, subset, body] = m;
-    if (!SUBSETS.includes(subset)) continue;
+  for (const m of text.matchAll(/(?:\/\* ([\w-]+) \*\/\s*)?@font-face \{([^}]*)\}/g)) {
+    const [, subset = 'emoji', body] = m;
+    if (family !== EMOJI && !SUBSETS.includes(subset)) continue;
     const src = body.match(/url\((https:[^)]+)\)/)[1];
     const file = `${family.replace(/ /g, '')}-${crypto.createHash('sha1').update(src).digest('hex').slice(0, 10)}.woff2`;
     if (!used.has(file)) {

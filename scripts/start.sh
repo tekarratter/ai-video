@@ -4,7 +4,14 @@
 #   tmux attach -t ai-video-server   → xem log   (thoát: Ctrl+b rồi d)
 set -e
 cd "$(dirname "$0")/.."
-export PATH="/home/tk2/.nvm/versions/node/v24.21.0/bin:$HOME/.local/bin:$PATH"
+# Node: the copy in .runtime/node if there is one, else nvm's newest, else the system's
+NVM_NODE=$(ls -d "$HOME"/.nvm/versions/node/v*/bin 2>/dev/null | sort -V | tail -1)
+export PATH="$PWD/.runtime/node/bin:${NVM_NODE:+$NVM_NODE:}$HOME/.local/bin:$PATH"
+command -v node >/dev/null || { echo "Chưa có Node.js (cần >= 22.12)"; exit 1; }
+mkdir -p logs
+# this machine's own settings (git-ignored), e.g. AIV_ADMIN_PASSWORD=…, TMUX_SESSION=…, PORT=…
+ENV_FILE="$PWD/.runtime/env"
+if [ -f "$ENV_FILE" ]; then set -a; . "$ENV_FILE"; set +a; fi
 SESSION=${SERVER_SESSION:-ai-video-server}
 
 # Don't kill a running render/import/upload job (they cannot resume). Override with --force.
@@ -20,5 +27,5 @@ if [ "$1" != "--force" ]; then
   fi
 fi
 tmux kill-session -t "=$SESSION" 2>/dev/null || true
-tmux new-session -d -s "$SESSION" -c "$PWD" "export PATH='$PATH'; npm run dev 2>&1 | tee -a logs/server.log"
+tmux new-session -d -s "$SESSION" -c "$PWD" "export PATH='$PATH'; if [ -f '$ENV_FILE' ]; then set -a; . '$ENV_FILE'; set +a; fi; npm run dev 2>&1 | tee -a logs/server.log"
 echo "Started in tmux session '$SESSION'. Logs: tmux attach -t $SESSION  (or logs/server.log)"

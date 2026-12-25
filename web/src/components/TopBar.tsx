@@ -6,6 +6,7 @@ import { UserMenu } from './Account';
 import { openProjects } from './Projects';
 import { UploadProgress } from './LeftPanel';
 import { openRestyle } from './RestyleDialog';
+import { openHardware } from './Hardware';
 
 export async function startRender(quality: 'final' | 'draft', target?: 'facebook', continuous = false) {
   const st = useStore.getState();
@@ -109,6 +110,7 @@ export const TopBar: React.FC = () => {
             <button onClick={() => { setMenu(false); startRender('draft'); }}>Render nháp (½ độ phân giải)</button>
             <button title="Logo, ảnh nhỏ, phụ đề được kéo vào vùng không bị giao diện Facebook trên điện thoại che" onClick={() => { setMenu(false); startRender('final', 'facebook'); }}>Render cho Facebook di động (dọc, tránh vùng bị che)</button>
             <button onClick={() => { setMenu(false); useStore.setState((s) => ({ safePreview: s.safePreview ? null : 'facebook' })); }}>{safePreview ? '✓ ' : ''}Xem trước như Facebook di động</button>
+            <button onClick={() => { setMenu(false); openHardware(); }}>Phần cứng render (NVIDIA, Intel, Apple, CPU)…</button>
           </div>
         )}
       </div>

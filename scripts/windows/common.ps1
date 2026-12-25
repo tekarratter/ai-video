@@ -80,9 +80,8 @@ function Initialize-AiVideoEnv {
   Set-DefaultEnv 'WHISPER_THREADS' "$physical"
   Set-DefaultEnv 'OMP_NUM_THREADS' "$physical"
   Set-DefaultEnv 'MKL_NUM_THREADS' "$physical"
-  # Remotion: số tab Chrome render song song (mỗi tab ~1-1.5 GB RAM)
-  $renderConc = [Math]::Max(1, [Math]::Min([int]($logical / 4), [int](($ramGB - 4) / 3)))
-  Set-DefaultEnv 'RENDER_CONCURRENCY' "$renderConc"
+  # Render: 0 = seek2mp4 tự chọn số trang dựng song song theo GPU, CPU và RAM (đổi được trong app: Phần cứng render)
+  Set-DefaultEnv 'RENDER_CONCURRENCY' '0'
   # ffmpeg tạo proxy xem trước: một nửa số luồng, để giao diện vẫn mượt
   Set-DefaultEnv 'PROXY_THREADS' "$([Math]::Max(1, [int]($logical / 2)))"
   Set-DefaultEnv 'WHISPER_MODEL' 'small'

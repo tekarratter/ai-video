@@ -3,10 +3,10 @@
 Hướng dẫn cài app lên **máy chủ triển khai** (không phải máy dev). Image đóng gói sẵn:
 
 - Editor (web) và server
-- Remotion + Chrome để render, ffmpeg
+- Motion Canvas + seek2mp4 (Electron) để render, ffmpeg
 - Whisper (phụ đề), yt-dlp (tải link YouTube…), gdown (tải thư mục Google Drive)
 - Đọc bài viết từ link (Readability + linkedom, cài qua `npm ci`) và tìm ảnh minh họa miễn phí: máy chủ cần ra được Internet tới trang báo, `api.openverse.org` và `commons.wikimedia.org`
-- Nhân vật 3D hoạt hình (three.js + `@remotion/three`, cài qua `npm ci`): render bằng WebGL phần mềm (SwiftShader có sẵn trong Chrome của Remotion), không cần GPU hay gói hệ thống thêm. Khung hình 3D render chậm hơn cảnh thường khoảng 3–4 lần. Ảnh chân dung nhân vật mẫu nằm ở `web/public/characters/`, dựng lại bằng `node tools/characters.mjs`
+- Nhân vật 3D hoạt hình (three.js, cài qua `npm ci`): vẽ bằng WebGL phần mềm nên không bắt buộc có GPU, nhưng chậm hơn cảnh thường vài lần. Có GPU NVIDIA thì app tự dùng GPU cho cảnh 3D. Ảnh chân dung nhân vật mẫu nằm ở `web/public/characters/`, dựng lại bằng `node tools/characters.mjs`
 - Video từ tài liệu Word / PDF: `.docx` đọc trực tiếp; PDF dùng **poppler-utils** (`pdftotext`, `pdfimages`, `pdftoppm`, đã thêm vào Dockerfile — image cũ cần build lại). File tải lên nằm ở `media/docs/` của từng dự án, bản đọc lưu ở `.cache/docs/` (xoá được trong Dọn dung lượng). File cũ `.doc`/`.odt`/`.rtf`/`.pptx` và ảnh trang của `.docx` cần LibreOffice — không cài sẵn vì rất nặng (~500 MB); nếu cần thì thêm `libreoffice-writer-nogui` vào dòng `apt-get install`
 - 13 video mẫu + dự án mẫu cho thư viện template (thư mục `demos/` và `web/public/demos/`, có sẵn trong repo, không cần build). Dựng lại bằng `node tools/demos/build.mjs` (cần giọng đọc AI và mạng)
 - **Claude Code CLI**: mỗi nơi triển khai đăng nhập bằng tài khoản Claude của riêng mình
@@ -132,9 +132,9 @@ Khôi phục: tạo lại volume rồi giải nén ngược với `tar xzf … -
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
 | `AIV_ADMIN_PASSWORD` | `Hoang2026` | Mật khẩu admin, chỉ dùng cho **lần chạy đầu** (sau đó đổi trong app) |
-| `RENDER_CONCURRENCY` | `1` | Số frame render song song. Mỗi luồng cần ~1–1,5 GB RAM và không nên vượt số nhân CPU: 8 GB → 1, 16 GB → 3–4, 32 GB → 6. Đây là cách chính để render nhanh hơn |
+| `RENDER_HARDWARE` | `auto` | Phần cứng mã hóa video: `auto`, `nvidia`, `intel`, `apple`, `cpu`. Đổi được trong app: menu ▾ cạnh nút Render → **Phần cứng render** |
+| `RENDER_CONCURRENCY` | `0` | Số trang dựng song song, `0` = tự động (theo số nhân thật và RAM). Đặt nhiều hơn số nhân thật thường chậm đi. Máy ít RAM: `1` hoặc `2` |
 | `RENDER_TIMEOUT_MS` | `600000` | Thời gian tối đa chờ một frame (máy thiếu RAM có thể rất chậm) |
-| `RENDER_VIDEO_CACHE_MB` | `256` | Bộ nhớ đệm frame video khi render. Tăng (512–1024) nếu nhiều RAM để render nhanh hơn |
 | `RENDER_MAX_SCENE_SEC` | `15` | Render theo từng cảnh (mỗi clip của track chính); cảnh dài hơn số giây này được chia nhỏ. Cảnh không đổi được dùng lại ở lần render sau, render bị dừng/lỗi làm tiếp phần còn lại |
 | `TELEGRAM_BOT_TOKEN` | *(trống)* | Token bot Telegram (tạo bằng @BotFather). Để trống thì admin nhập trong app: menu tài khoản → **Bot Telegram (admin)** (lưu ở `~/.config/ai-video/telegram.json` của user chạy server — trong container là `/home/node/.config/ai-video`, nằm trong volume `home` nên vẫn còn khi tạo lại container). Đặt biến này thì ô nhập trong app bị khoá. Mỗi user tự bấm “Kết nối Telegram” để nhận tin khi render **của mình** xong. Máy chủ cần ra được Internet tới `api.telegram.org` (bot dùng long polling, không cần mở cổng) |
 | `TELEGRAM_SEND_VIDEO` | `1` | Gửi kèm file video vào Telegram khi dưới 50 MB (giới hạn của bot). `0` = chỉ gửi link |
@@ -143,6 +143,19 @@ Khôi phục: tạo lại volume rồi giải nén ngược với `tar xzf … -
 | `PREVIEW_PROXY` | `1` | Tự tạo bản xem trước nhẹ (≤960 px, 30 fps, ~1 Mbps, trong `workspace/.cache/proxy`) cho video nặng của dự án đang mở, để xem trước mượt trên điện thoại / mạng chậm. Chạy nền ưu tiên thấp, tạm dừng khi đang render. Video xuất ra luôn dùng file gốc. `0` = tắt |
 | build arg `WITH_TTS` | `1` | Đặt `"0"` để bỏ giọng đọc AI, image nhẹ hơn khoảng 1,5 GB |
 | build arg `CLAUDE_CODE_VERSION` | `latest` | Ghim phiên bản Claude Code CLI |
+
+### Dùng GPU
+
+- **NVIDIA:** cài driver và `nvidia-container-toolkit` trên máy chủ, bỏ dấu `#` ở khối `deploy:` trong `docker-compose.yml`.
+- **Intel Quick Sync:** bỏ dấu `#` ở khối `devices:` (`/dev/dri`). User trong container cần quyền đọc `/dev/dri/renderD128` (thêm `group_add` với nhóm `render` của máy chủ nếu bị từ chối).
+- **Mac Apple Silicon:** Docker trên Mac không dùng được GPU. Chạy trực tiếp bằng `npm run dev`.
+
+Sau đó `docker compose up -d` và mở **Phần cứng render** để kiểm tra.
+
+### Nâng cấp từ bản dùng Remotion (0.1.0)
+
+Lần chạy đầu, thư mục component cũ được cất sang `workspace/custom-remotion-<ngày giờ>` và thay bằng bộ component Motion Canvas. Dự án, media và video giữ nguyên.
+Component **tự viết** cần viết lại; có thể nhờ Claude trong app làm (hướng dẫn nằm trong `workspace/CLAUDE.md`).
 
 Đổi cổng: sửa `ports: - "8080:5180"` trong `docker-compose.yml`.
 
@@ -213,10 +226,11 @@ docker compose down                                # dừng (giữ dữ liệu)
 |---|---|
 | Chat báo "Claude Code chưa đăng nhập" | Menu tài khoản → Tài khoản Claude Code → kết nối (mục 3) |
 | Đăng nhập Claude báo lỗi mã | Lấy link mới (mỗi link chỉ dùng một lần) rồi dán đúng mã, không thừa khoảng trắng |
-| Render lỗi `delayRender` / `Target closed` | Thiếu RAM: đóng bớt ứng dụng, dùng **Render nháp**, giữ `RENDER_CONCURRENCY=1`, hoặc tăng RAM |
+| Render lỗi hoặc dừng đột ngột | Thường do thiếu RAM: dùng **Render nháp**, đặt `RENDER_CONCURRENCY=1`, hoặc tăng RAM |
+| Không thấy GPU trong **Phần cứng render** | Container chưa được cấp GPU: xem mục *Dùng GPU* ở phần 5, rồi bấm **Kiểm tra lại** |
 | Upload file lớn bị ngắt | Reverse proxy chặn kích thước hoặc timeout: xem cấu hình Nginx ở mục 6 |
 | Màn hình trắng sau khi cập nhật | Tải lại trang không dùng cache: **Ctrl+Shift+R** |
 | Quên mật khẩu admin | Xoá file người dùng rồi khởi động lại; tài khoản mặc định sẽ được tạo lại: `docker exec ai-video rm /home/node/.config/ai-video/users.json && docker compose restart` |
 | Tải nhạc chậm | Server nhạc Incompetech đôi khi chậm (1–3 phút một bài). Bài đã tải được lưu cache |
 | Giọng đọc lần đầu chậm | Lần đầu cần nạp model, mất khoảng 15 giây. Các lần sau nhanh hơn |
-| Chữ tiếng Việt bị tách ("Đồ ng") | Font nằm sẵn trong repo (`remotion/fonts/`, nạp từ `remotion/vnFonts.ts`), render không cần mạng. Khi thêm font, chạy `node scripts/fetch-fonts.mjs` trên máy có mạng rồi build lại image |
+| Chữ tiếng Việt bị tách ("Đồ ng") | Font nằm sẵn trong repo (`engine/fonts/`, nạp từ `engine/fonts.ts`), render không cần mạng. Khi thêm font, chạy `node scripts/fetch-fonts.mjs` trên máy có mạng rồi build lại image |

@@ -19,6 +19,7 @@ import { McpDialog } from './components/McpDialog';
 import { Home } from './components/Home';
 import { TemplatesPage } from './components/TemplatesPage';
 import { RestyleDialog } from './components/RestyleDialog';
+import { HardwareDialog } from './components/Hardware';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { deleteSelection, duplicateSelection, fps, seek, currentTime, splitAtPlayhead, togglePlay } from './player';
 
@@ -153,6 +154,7 @@ const Editor: React.FC = () => {
       <ArticleDialog />
       <CloneDialog />
       <RestyleDialog />
+      <HardwareDialog />
       <ClaudeAuthDialog />
       <McpDialog />
       {vp.h > vp.w && vp.w < 760 && !portraitOk && (

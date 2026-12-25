@@ -11,7 +11,7 @@ import { openDub } from './DubDialog';
 import { fmtEta, stopRender } from './TopBar';
 import { openCleanup } from './Cleanup';
 import { VoiceSection } from './AudioLibrary';
-import { LOOK_OPTIONS, LOOKS } from '../../../remotion/looks';
+import { LOOK_OPTIONS, LOOKS } from '../../../engine/looks';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Field = { key: string; label: string; type: 'number' | 'text' | 'textarea' | 'color' | 'select' | 'checkbox' | 'range'; step?: number; min?: number; max?: number; options?: string[]; def?: number };
@@ -458,7 +458,7 @@ const ProjectInspector: React.FC = () => {
         <button onClick={() => addSolidClip()}><Icon name="square" /> Add Solid</button>
         <button onClick={() => addTextClip()}><Icon name="text" /> Add Text</button>
         <button onClick={() => addComponentClip('TitleCard')}><Icon name="motion" /> Add motion title</button>
-        <button onClick={() => askClaude('Tạo một motion graphic mới (component Remotion) cho video này: ', false)}><Icon name="wand" /> Generate with agent…</button>
+        <button onClick={() => askClaude('Tạo một motion graphic mới (component Motion Canvas) cho video này: ', false)}><Icon name="wand" /> Generate with agent…</button>
         <button onClick={() => askClaude('Xem toàn bộ asset và dựng một bản nháp video hoàn chỉnh: sắp xếp thứ tự hợp lý, thêm chuyển cảnh, tiêu đề, nhạc nền nếu có.', false)}><Icon name="sparkle" /> Auto-edit bản nháp…</button>
       </div>
     </div>
@@ -500,7 +500,7 @@ const Jobs: React.FC = () => {
       {!jobs.length && !hasUploads && <div className="empty">Chưa có tác vụ nào.</div>}
       {jobs.map((j) => (
         <div key={j.id} className={`job ${j.stage}`}>
-          <div className="row"><b>{j.label}</b><span className="spacer" /><span className="small muted">{j.stage}{!['done', 'error', 'queued'].includes(j.stage) && j.progress ? ` · ${Math.round(j.progress * 100)}%` : ''}{j.eta ? ` · còn ~${fmtEta(j.eta)}` : ['render', 'audio', 'join'].includes(j.stage) ? ' · đang ước tính…' : ''}</span></div>
+          <div className="row"><b>{j.label}</b>{j.hardware && <span className="small muted" title={j.note}> · {j.hardware}{j.note ? ' ⚠' : ''}</span>}<span className="spacer" /><span className="small muted">{j.stage}{!['done', 'error', 'queued'].includes(j.stage) && j.progress ? ` · ${Math.round(j.progress * 100)}%` : ''}{j.eta ? ` · còn ~${fmtEta(j.eta)}` : ['render', 'audio', 'join'].includes(j.stage) ? ' · đang ước tính…' : ''}</span></div>
           {!['done', 'error'].includes(j.stage) && <div className="bar"><div style={{ width: `${(j.progress || 0) * 100}%` }} /></div>}
           {j.type === 'render' && !!j.sceneCount && <SceneList job={j} />}
           {j.type === 'render' && !['done', 'error', 'stopping'].includes(j.stage) && (

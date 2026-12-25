@@ -153,6 +153,7 @@ export const UserMenu: React.FC = () => {
             <button onClick={() => { setOpen(false); openClaudeAuth(); }}>Tài khoản Claude Code</button>
             <button onClick={() => { setOpen(false); window.dispatchEvent(new Event('open-telegram')); }}>Thông báo Telegram</button>
             <button onClick={() => { setOpen(false); setDialog('password'); }}>Đổi mật khẩu</button>
+            <button onClick={() => { setOpen(false); window.dispatchEvent(new Event('open-hardware')); }}>Phần cứng render</button>
             {user.role === 'admin' && <button onClick={() => { setOpen(false); setDialog('users'); }}>Quản lý tài khoản</button>}
             {user.role === 'admin' && <button onClick={() => { setOpen(false); window.dispatchEvent(new Event('open-telegram-admin')); }}>Bot Telegram (admin)</button>}
             {user.role === 'admin' && <button onClick={() => { setOpen(false); window.dispatchEvent(new Event('open-mcp')); }}>Kết nối Claude (MCP)</button>}

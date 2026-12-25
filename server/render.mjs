@@ -1,200 +1,249 @@
-// Export the timeline with Remotion (bundle -> selectComposition -> renderMedia per scene -> ffmpeg join).
+// Export the timeline: seek2mp4 films the Motion Canvas page scene by scene, ffmpeg mixes the sound and joins everything.
 import fs from 'node:fs';
 import path from 'node:path';
-import { bundle } from '@remotion/bundler';
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
-import { ensureBrowser, makeCancelSignal, openBrowser, renderMedia, renderStill, selectComposition } from '@remotion/renderer';
-import { CACHE_DIR, EXPORT_DIR, ROOT, WORKSPACE, readProject } from '../shared/store.mjs';
-import { SAFE_ZONES, applySafeZone, layoutTrack } from '../shared/timeline.js';
+import { CACHE_DIR, EXPORT_DIR, ROOT, WORKSPACE, probe, readProject } from '../shared/store.mjs';
+import { SAFE_ZONES, applySafeZone, assetById, clipSounds, layoutTrack, normalizeProject, projectDuration } from '../shared/timeline.js';
+import { openFilm } from './film.mjs';
+import { getBundle } from './bundle.mjs';
+import { mixAudio } from './audio.mjs';
+import { detect, renderPlan, vtFailed } from './hardware.mjs';
 
-const ENTRY = path.join(ROOT, 'remotion', 'index.ts');
-let cached = { url: null, stamp: 0 };
+const PARTS_DIR = path.join(CACHE_DIR, 'render-parts');
+const WORK_DIR = path.join(CACHE_DIR, 'render-work'); // job files and video cuts of running renders
+// leftovers of renders interrupted by a restart; another process (tools/) may be rendering right now, so look at the pid in the name
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+for (const d of fs.existsSync(WORK_DIR) ? fs.readdirSync(WORK_DIR) : []) {
+  const pid = Number(d.split('-')[0]);
+  if (!pid || pid === process.pid || !alive(pid)) fs.rmSync(path.join(WORK_DIR, d), { recursive: true, force: true });
+}
+const hashOf = (v) => crypto.createHash('sha1').update(JSON.stringify(v)).digest('hex').slice(0, 20);
+const even = (n) => Math.max(2, Math.round(n / 2) * 2);
+const LOAD_TIMEOUT = Number(process.env.RENDER_TIMEOUT_MS || 180000);
 
-function newestMtime(dirs) {
-  let m = 0;
-  const walk = (d) => {
-    for (const f of fs.readdirSync(d, { withFileTypes: true })) {
-      const p = path.join(d, f.name);
-      if (f.isDirectory()) walk(p);
-      else m = Math.max(m, fs.statSync(p).mtimeMs);
-    }
-  };
-  for (const d of dirs) if (fs.existsSync(d)) walk(d);
-  return m;
+/* ---------- seek2mp4 ---------- */
+
+// The engine drives its own <video> elements (cuts of the source, see cutVideos); seek2mp4 must not swap their source.
+process.env.SEEK2MP4_VIDEO_SOURCE_REDIRECT ??= '0';
+// Chromium's libraries, for machines where they can't be installed system-wide (see README "Linux không có quyền root")
+const LOCAL_LIBS = path.join(ROOT, '.runtime', 'lib');
+if (process.platform === 'linux' && fs.existsSync(LOCAL_LIBS)) process.env.LD_LIBRARY_PATH = [LOCAL_LIBS, process.env.LD_LIBRARY_PATH].filter(Boolean).join(':');
+
+/** First render on a machine: seek2mp4 downloads its browser and tests itself (about a minute). */
+function setup() {
+  return new Promise((resolve, reject) => execFile(process.execPath, [path.join(ROOT, 'node_modules', 'seek2mp4', 'dist', 'cli.js'), 'setup', '--json'], { maxBuffer: 1 << 24, windowsHide: true, timeout: 900000 }, (e, out) => {
+    if (!e) return resolve();
+    let why = e.message;
+    try { const bad = JSON.parse(out.slice(out.indexOf('{'))).checks.filter((c) => c.status === 'fail'); why = bad.map((c) => `${c.summary}${c.fix ? ` → chạy: ${c.fix.command}` : ''}`).join('; ') || why; } catch { /* not JSON */ }
+    reject(new Error(`Bộ render chưa sẵn sàng: ${why}`));
+  }));
+}
+/** Components drawn with WebGL (three.js). */
+const WEBGL = new Set(['Character3D', 'CharacterStage']);
+const gpuWebgl = async () => process.platform === 'linux' && (await detect()).options.nvidia.available;
+/**
+ * Linux: WebGL runs on the CPU (SwiftShader) unless asked. On an RTX 3060 the GPU drew the 3D scenes 3× faster; pages
+ * without WebGL got slower, so only projects with 3D use it.
+ */
+const webglEnv = (project, gpu) => (gpu && !process.env.SEEK2MP4_CPU_WEBGL && project.tracks.some((t) => t.clips.some((c) => WEBGL.has(c.component))) ? { SEEK2MP4_CPU_WEBGL: 'nvidia' } : {});
+
+async function openRenderer(opts, env) {
+  try { return await openFilm(opts, env); } catch (e) {
+    if (!/setup/i.test(e.message)) throw e;
+    await setup();
+    return openFilm(opts, env);
+  }
 }
 
-async function getBundle(onProgress) {
-  const stamp = newestMtime([path.join(ROOT, 'remotion'), path.join(ROOT, 'shared'), path.join(WORKSPACE, 'custom')]);
-  if (cached.url && cached.stamp === stamp) return cached.url;
-  const url = await bundle({
-    entryPoint: ENTRY,
-    onProgress: (p) => onProgress?.(p / 100),
-    webpackOverride: (config) => ({
-      ...config,
-      resolve: {
-        ...config.resolve,
-        alias: { ...(config.resolve?.alias || {}), '@custom': path.join(WORKSPACE, 'custom') },
-      },
-    }),
-  });
-  cached = { url, stamp };
-  return url;
-}
-
-/** A stop handle for one render: stop() aborts it at the next step or kills the running renderMedia. */
+/** A stop handle for one render: stop() aborts the running step. */
 export function renderStopper() {
-  const { cancelSignal, cancel } = makeCancelSignal();
+  const ac = new AbortController();
   const s = {
-    stopped: false,
-    cancelSignal,
-    stop() { s.stopped = true; cancel(); },
+    stopped: false, signal: ac.signal,
+    stop() { s.stopped = true; ac.abort(new Error('Đã dừng render')); },
     check() { if (s.stopped) throw new Error('Đã dừng render'); },
   };
   return s;
 }
 
+/* ---------- videos inside the timeline ---------- */
+
+const VIDEO_RE = /\.(mp4|mov|webm|m4v|mkv)$/i;
+/** Which part of which video file frames a..b show: [{ urls, file, from, to }] in source seconds. */
+function videoUses(project, fps, a, b, mediaBase, root) {
+  const t0 = a / fps, t1 = (b + 1) / fps, uses = [];
+  const add = (p, from, to) => {
+    const rel = p.replace(/^\//, '');
+    uses.push({ urls: [`${mediaBase}/${rel}`, `${mediaBase}/${rel.split('/').map(encodeURIComponent).join('/')}`], file: path.join(root, decodeURIComponent(rel)), from: Math.max(0, from), to });
+  };
+  for (const track of project.tracks) {
+    if (track.hidden || track.type === 'audio') continue;
+    for (const l of layoutTrack(track, project)) {
+      const s = Math.max(t0, l.start - 1 / fps), e = Math.min(t1, l.end + 1 / fps), c = l.clip;
+      if (e <= s) continue;
+      const asset = c.assetId ? assetById(project, c.assetId) : null;
+      if (c.kind === 'component') {
+        const walk = (v) => { if (typeof v === 'string') { if (VIDEO_RE.test(v) && !/^[a-z]+:/i.test(v)) add(v, (Number(c.props.start) || 0) + s - l.start, (Number(c.props.start) || 0) + e - l.start); } else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
+        walk(c.props);
+      } else if (asset?.type === 'video') { const sp = c.speed || 1, inn = c.in ?? 0; add(asset.path, inn + (s - l.start) * sp, inn + (e - l.start) * sp); }
+    }
+  }
+  return uses;
+}
+
+const run = (cmd, args, signal) => new Promise((resolve, reject) => execFile(cmd, args, { maxBuffer: 1 << 24, signal, windowsHide: true }, (e, _o, err) => (e ? reject(new Error(String(err || e.message).trim().split('\n').pop())) : resolve())));
+const probes = new Map();
+/** Cut those parts out as all-keyframe files: the browser then jumps to any frame at once, and exactly. */
+async function cutVideos(uses, { dir, urlOf, side, signal }) {
+  const cuts = {}, done = new Map();
+  await Promise.all(uses.map(async (u) => {
+    if (!fs.existsSync(u.file)) return;
+    const sig = `${u.file}|${fs.statSync(u.file).mtimeMs}`;
+    if (!probes.has(sig)) probes.set(sig, await probe(u.file).catch(() => null));
+    const info = probes.get(sig);
+    if (!info?.fps || /a/.test((info.pixFmt || '').replace(/^gray/, '')) || ['vp8', 'vp9'].includes(info.videoCodec)) return; // may be transparent: the browser plays the original
+    const f = Math.min(info.fps, 120), k0 = Math.max(0, Math.floor(u.from * f) - 1), from = k0 / f;
+    const key = hashOf([sig, k0, u.to]), out = path.join(dir, `${key}.mp4`);
+    if (!done.has(key)) {
+      done.set(key, run('ffmpeg', ['-v', 'error', '-nostdin', '-y', ...(k0 ? ['-ss', ((k0 - 0.5) / f).toFixed(6)] : []), '-t', (u.to - from + 3 / f).toFixed(6), '-i', u.file, '-map', '0:v:0', '-an',
+        '-vf', `setpts=PTS-STARTPTS,fps=${f},scale='if(gte(iw,ih),min(${side},iw),-2)':'if(gte(iw,ih),-2,min(${side},ih))':flags=bicubic,format=yuv420p`,
+        '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'fastdecode', '-crf', '12', '-g', '1', '-movflags', '+faststart', out], signal));
+    }
+    await done.get(key);
+    for (const url of new Set(u.urls)) (cuts[url] ??= []).push({ from, to: u.to, url: urlOf(out) });
+  }));
+  return cuts;
+}
+
+/* ---------- export ---------- */
+
+let workId = 0;
+/** Folder + URL for the files one render hands to the page. */
+function workspaceFor(mediaBase) {
+  const name = `${process.pid}-${Date.now().toString(36)}-${++workId}`, dir = path.join(WORK_DIR, name), origin = new URL(mediaBase).origin;
+  fs.mkdirSync(dir, { recursive: true });
+  return { dir, origin, urlOf: (f) => `${origin}/cache/render-work/${name}/${path.basename(f)}`, clean: () => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 }) };
+}
+const writeJob = (work, data) => { const f = path.join(work.dir, `job-${++workId}.json`); fs.writeFileSync(f, JSON.stringify(data)); return work.urlOf(f); };
+const pageOf = (work, bundle) => `${work.origin}/cache/bundle/${bundle.key}/index.html`;
+const queryOf = (job, from) => new URLSearchParams({ job, from: String(from) }).toString();
+
 /**
- * @param {object} opts { mediaBase, quality: 'final'|'draft', range?: [startSec, endSec], onProgress(job), stopper? }
+ * @param {object} opts { mediaBase, quality: 'final'|'draft', range?: [startSec, endSec], onProgress(job), stopper?, continuous? }
  */
-export async function renderProject({ mediaBase, quality = 'final', range, outName, onProgress, stopper, projectId, target, continuous, project: snapshot, projectDir }) {
+export async function renderProject(opts) {
+  const { mediaBase, quality = 'final', range, outName, onProgress, stopper, projectId, target, continuous, project: snapshot, projectDir } = opts;
   // `snapshot`: the project as it was when Render was pressed, so the user can switch to another
   // project meanwhile; output goes to that project's own exports/ (not the active-project symlink).
-  const src = snapshot || readProject();
+  const src = normalizeProject(structuredClone(snapshot || readProject()));
   const exportDir = projectDir ? path.join(projectDir, 'exports') : EXPORT_DIR;
-  assetRoot = projectDir || WORKSPACE;
+  const root = projectDir || WORKSPACE; // folder that asset paths ("media/x.jpg") are relative to
   // target 'facebook' etc.: same timeline with overlays kept clear of that platform's mobile UI
   const project = SAFE_ZONES[target] ? applySafeZone(src, SAFE_ZONES[target]) : src;
   const job = { stage: 'bundle', progress: 0 };
   const report = (patch) => { if (!stopper?.stopped) { Object.assign(job, patch); onProgress?.({ ...job }); } };
+  const draft = quality === 'draft', signal = stopper?.signal;
 
-  report({ stage: 'browser' });
-  await ensureBrowser();
+  report({ stage: 'bundle' });
+  const [bundle, plan] = await Promise.all([getBundle(), renderPlan({ draft })]);
   stopper?.check();
-  report({ stage: 'bundle', progress: 0 });
-  const serveUrl = await getBundle((p) => report({ stage: 'bundle', progress: p }));
-  stopper?.check();
+  report({ hardware: plan.label, note: plan.note });
 
-  const inputProps = { project, mediaBase };
-  const composition = await selectComposition({ serveUrl, id: 'Main', inputProps, timeoutInMilliseconds: 180000 });
-  stopper?.check();
-  const fps = composition.fps;
-  const frameRange = range ? [Math.round(range[0] * fps), Math.min(composition.durationInFrames - 1, Math.round(range[1] * fps) - 1)] : null;
-
-  const [f0, f1] = frameRange || [0, composition.durationInFrames - 1];
+  const { fps } = project.settings, total = Math.max(1, Math.round(projectDuration(project) * fps));
+  const f0 = range ? Math.min(total - 1, Math.max(0, Math.round(range[0] * fps))) : 0;
+  const f1 = range ? Math.max(f0, Math.min(total - 1, Math.round(range[1] * fps) - 1)) : total - 1;
+  const width = even(project.settings.width * (draft ? 0.5 : 1)), height = even(project.settings.height * (draft ? 0.5 : 1));
 
   const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
   const base = (outName || project.name || 'export').replace(/[^\p{L}\p{N}_-]+/gu, '_');
   fs.mkdirSync(exportDir, { recursive: true });
-  const file = path.join(exportDir, `${base}${SAFE_ZONES[target] ? `-${target}` : ''}-${stamp}.mp4`);
-
-  // Scene-by-scene render: every scene is rendered to its own (muted) file under .cache/render-parts,
-  // named by a fingerprint of everything visible in it. A later render reuses unchanged scenes, and a
-  // render that was stopped / crashed / interrupted by a restart continues where it left off.
-  // Sound is rendered once for the whole range (voice-over and music stay continuous across cuts) and
-  // also cached by its own fingerprint. Finally ffmpeg joins the scenes and adds the sound (no re-encode).
-  const common = {
-    serveUrl, composition, inputProps,
-    cancelSignal: stopper?.cancelSignal,
-    // Conservative defaults: this box has little free RAM and OffthreadVideo extraction is memory hungry.
-    concurrency: Number(process.env.RENDER_CONCURRENCY || 1),
-    // generous timeout: when the machine swaps, extracting one video frame can take minutes
-    timeoutInMilliseconds: Number(process.env.RENDER_TIMEOUT_MS || 600000),
-    offthreadVideoCacheSizeInBytes: Number(process.env.RENDER_VIDEO_CACHE_MB || 256) * 1024 * 1024,
-    offthreadVideoThreads: 2,
-  };
-  const meta = { title: project.name || projectId || 'export', comment: `AI Video Studio · dự án: ${project.name || ''} (${projectId || '?'})` };
-  if (continuous) {
-    // one pass from start to end straight into the mp4 (no scene cache): the classic, simplest path
-    report({ stage: 'render', progress: 0, current: 'liền một lượt' });
-    try {
-      await renderMedia({
-        ...common, metadata: meta, codec: 'h264', outputLocation: file, frameRange,
-        crf: quality === 'draft' ? 28 : 18,
-        scale: quality === 'draft' ? 0.5 : 1,
-        onProgress: ({ progress, renderedFrames, encodedFrames }) => report({ stage: 'render', progress, renderedFrames, encodedFrames }),
-      });
-    } catch (e) {
-      fs.rmSync(file, { force: true });
-      stopper?.check();
-      throw e;
-    }
-    report({ stage: 'done', progress: 1, current: undefined, file: path.relative(WORKSPACE, file).split(path.sep).join('/') });
-    return job;
-  }
-  const look = { quality, target: target || '', w: composition.width, h: composition.height, fps, bundle: cached.stamp };
-  // every scene has a picture part (<key>.mp4, muted) and a sound part (<akey>.wav, PCM so the parts
-  // join without gaps), each with its own fingerprint: changing only music/voice redoes only sound
-  const segs = sceneSegments(project, fps, f0, f1).map((s) => {
-    const key = hashOf({ v: 2, ...look, a: s.a, b: s.b, content: visibleIn(project, fps, s.a, s.b) });
-    const akey = hashOf({ v: 2, fps, a: s.a, b: s.b, sound: soundOf(project, fps, s.a, s.b) });
-    return { ...s, key, out: path.join(PARTS_DIR, `${key}.mp4`), aout: path.join(PARTS_DIR, `${akey}.wav`) };
-  });
   fs.mkdirSync(PARTS_DIR, { recursive: true });
+  const file = path.join(exportDir, `${base}${SAFE_ZONES[target] ? `-${target}` : ''}-${stamp}.mp4`);
+  const meta = { title: project.name || projectId || 'export', comment: `AI Video Studio · dự án: ${project.name || ''} (${projectId || '?'})` };
 
-  const todo = segs.filter((s) => !fs.existsSync(s.out) || !fs.existsSync(s.aout));
-  const frames = (s) => s.b - s.a + 1;
-  // sound-only work (picture cached) walks the frames without screenshots: count it as ~1/3
-  const work = (s) => frames(s) * (fs.existsSync(s.out) ? 0.33 : 1);
-  const totalWork = todo.reduce((n, s) => n + work(s), 0) || 1;
-  let doneWork = 0;
+  // Every scene is rendered to its own muted file under .cache/render-parts, named by a fingerprint of everything
+  // visible in it. A later render reuses unchanged scenes, and one that was stopped or interrupted continues where
+  // it left off. Sound is mixed once for the whole range, so voice-over and music run on across cuts.
+  // `continuous`: one single pass, nothing reused (the plainest path, for when a cached scene is suspected).
+  const look = { v: 3, w: width, h: height, fps, bundle: bundle.key, enc: [plan.encoder, plan.preset, plan.qp, plan.crf] };
+  const segs = (continuous ? [{ a: f0, b: f1, label: 'liền một lượt' }] : sceneSegments(project, fps, f0, f1)).map((s) => ({
+    ...s, out: path.join(PARTS_DIR, `${continuous ? `once-${stamp}-` : ''}${hashOf({ ...look, a: s.a, b: s.b, content: visibleIn(project, fps, s.a, s.b, root) })}.mp4`),
+  }));
+  const sounds = clipSounds(project), byPath = new Map(project.assets.map((x) => [x.path, x]));
+  const audioKey = hashOf({ v: 3, f0, f1, fps, sounds: sounds.map((x) => ({ ...x, id: 0, a: assetSig(byPath.get(x.path) || { path: decodeURIComponent(x.path) }, root) })) });
+  const wav = path.join(PARTS_DIR, `${audioKey}.wav`);
+
+  const todo = segs.filter((s) => !fs.existsSync(s.out));
+  const totalFrames = todo.reduce((n, s) => n + s.b - s.a + 1, 0) || 1;
   const scenes = segs.map((s) => ({ label: s.label, start: s.a / fps, end: (s.b + 1) / fps, reused: !todo.includes(s) }));
   report({ stage: 'render', progress: 0, scenes, reused: segs.length - todo.length, sceneCount: segs.length });
 
-  // one browser for all scenes instead of one per renderMedia call
-  const browser = todo.length ? await openBrowser('chrome', { chromiumOptions: {} }) : null;
+  const work = workspaceFor(mediaBase);
+  let renderer = null;
+  const audio = fs.existsSync(wav) ? Promise.resolve() : mixAudio({ sounds, resolve: (p) => path.join(root, decodeURIComponent(p)), from: f0 / fps, to: (f1 + 1) / fps, out: wav, signal });
+  audio.catch(() => {}); // awaited below, after the picture
   try {
+    const side = Math.round(Math.max(width, height) * 1.25);
+    const prepare = async (s) => {
+      const dir = fs.mkdtempSync(path.join(work.dir, 'cut-'));
+      const cuts = await cutVideos(videoUses(project, fps, s.a, s.b, mediaBase, root), { dir, side, signal, urlOf: (f) => `${work.urlOf(dir)}/${path.basename(f)}` });
+      return { dir, job: writeJob(work, { project, mediaBase, width, height, cuts }) };
+    };
+    let next = todo.length ? prepare(todo[0]) : null;
+    next?.catch(() => {});
+    if (todo.length) {
+      report({ current: 'mở bộ render' });
+      const first = await next;
+      const options = { entry: pageOf(work, bundle), query: queryOf(first.job, todo[0].a / fps), allowStatic: true, width, height, fps, encoder: plan.encoder, preset: plan.preset, qp: plan.qp, crf: plan.crf, workers: plan.workers, loadTimeout: LOAD_TIMEOUT, holdFrames: true };
+      try { renderer = await openRenderer(options, webglEnv(project, await gpuWebgl())); } catch (e) {
+        if (plan.encoder === 'vt') { vtFailed(); await work.clean(); return renderProject(opts); }
+        throw e;
+      }
+    }
+    let done = 0;
     for (const [i, s] of todo.entries()) {
       stopper?.check();
-      const needPicture = !fs.existsSync(s.out), needSound = !fs.existsSync(s.aout);
-      const tmp = `${s.out}.tmp.mp4`, atmp = `${s.aout}.tmp.wav`;
-      const scale = needPicture ? 1 : 0.33;
-      report({ stage: 'render', current: `${segs.indexOf(s) + 1}/${segs.length} · ${s.label}${needPicture ? '' : ' (âm thanh)'}` });
-      const onProgress = ({ renderedFrames }) => report({ progress: Math.min(0.97, ((doneWork + renderedFrames * scale) / totalWork) * 0.97), renderedFrames: Math.round(doneWork + renderedFrames * scale) });
-      const drop = (e) => { fs.rmSync(tmp, { force: true }); fs.rmSync(atmp, { force: true }); stopper?.check(); throw e; };
-      if (needPicture) {
-        await renderMedia({
-          ...common, puppeteerInstance: browser, onProgress,
-          codec: 'h264', outputLocation: tmp, frameRange: [s.a, s.b],
-          // sound of the same pass goes to its own WAV (or nowhere when it is cached already)
-          ...(needSound ? { audioCodec: 'pcm-16', separateAudioTo: atmp, enforceAudioTrack: true } : { muted: true }),
-          crf: quality === 'draft' ? 28 : 18,
-          scale: quality === 'draft' ? 0.5 : 1,
-        }).catch(drop);
-      } else {
-        await renderMedia({ ...common, puppeteerInstance: browser, onProgress, codec: 'wav', enforceAudioTrack: true, outputLocation: atmp, frameRange: [s.a, s.b] }).catch(drop);
-      }
-      // only complete parts ever get their final name
-      if (needSound) fs.renameSync(atmp, s.aout);
-      if (needPicture) fs.renameSync(tmp, s.out);
-      doneWork += work(s);
-      scenes[segs.indexOf(s)].reused = false;
-      scenes[segs.indexOf(s)].done = true;
-      report({ scenes, progress: Math.min(0.97, (doneWork / totalWork) * 0.97) });
-      void i;
+      const at = segs.indexOf(s), n = s.b - s.a + 1, tmp = `${s.out}.tmp.mp4`;
+      report({ stage: 'render', current: `${at + 1}/${segs.length} · ${s.label}` });
+      const { dir, job: jobUrl } = await next;
+      next = todo[i + 1] ? prepare(todo[i + 1]) : null; // cut the next scene's videos while this one renders
+      next?.catch(() => {});
+      try {
+        await renderer.render({
+          entry: pageOf(work, bundle), query: queryOf(jobUrl, s.a / fps), output: tmp, duration: n / fps, audio: 'none', loadTimeout: LOAD_TIMEOUT, signal, allowStatic: true,
+          onProgress: (k) => report({ progress: Math.min(0.96, ((done + k) / totalFrames) * 0.96), renderedFrames: done + k }),
+        });
+      } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
+      fs.renameSync(tmp, s.out); // only complete parts ever get their final name
+      fs.rmSync(dir, { recursive: true, force: true });
+      done += n;
+      Object.assign(scenes[at], { reused: false, done: true });
+      report({ scenes, progress: Math.min(0.96, (done / totalFrames) * 0.96) });
     }
-  } finally {
-    await browser?.close({ silent: true }).catch(() => {});
-  }
-  stopper?.check();
-
-  report({ stage: 'join', current: 'ghép cảnh', progress: 0.98 });
-  const now = new Date();
-  for (const s of segs) for (const p of [s.out, s.aout]) fs.utimesSync(p, now, now); // "last used", for cache pruning
-  try {
-    await joinParts(segs.map((s) => s.out), segs.map((s) => s.aout), file, meta);
+    report({ stage: 'audio', current: 'âm thanh', progress: 0.97 });
+    await audio;
+    stopper?.check();
+    report({ stage: 'join', current: 'ghép cảnh', progress: 0.98 });
+    const now = new Date();
+    for (const p of [...segs.map((s) => s.out), wav]) fs.utimesSync(p, now, now); // "last used", for cache pruning
+    try { await joinParts(segs.map((s) => s.out), wav, file, meta, signal); } catch (e) {
+      fs.rmSync(file, { force: true }); // don't leave a half-written mp4 in exports/
+      throw e;
+    }
   } catch (e) {
-    fs.rmSync(file, { force: true }); // don't leave a half-written mp4 in exports/
+    stopper?.check();
     throw e;
+  } finally {
+    await renderer?.close().catch(() => {});
+    await audio.catch(() => {});
+    if (continuous) for (const s of segs) fs.rmSync(s.out, { force: true });
+    work.clean();
   }
   pruneParts();
   report({ stage: 'done', progress: 1, current: undefined, file: path.relative(WORKSPACE, file).split(path.sep).join('/') });
   return job;
 }
-
-const PARTS_DIR = path.join(CACHE_DIR, 'render-parts');
-let assetRoot = WORKSPACE; // folder that asset paths ("media/x.jpg") of the project being rendered are relative to
-const hashOf = (v) => crypto.createHash('sha1').update(JSON.stringify(v)).digest('hex').slice(0, 20);
 
 /** Cut points: each clip of the main sequence is a scene; long scenes are split into ≤ MAX_SCENE_SEC pieces. */
 function sceneSegments(project, fps, f0, f1) {
@@ -225,58 +274,40 @@ function sceneSegments(project, fps, f0, f1) {
 }
 
 /** Everything that can show up in frames a..b: clips overlapping them, subtitles, logo, look.
- *  Compared in whole frames, the way Remotion places sequences (seconds carry float noise). */
-function visibleIn(project, fps, a, b) {
+ *  Compared in whole frames, the way the engine places clips (seconds carry float noise). */
+function visibleIn(project, fps, a, b, root) {
   const F = (t) => Math.round(t * fps);
   const hit = (s, e) => F(s) <= b && F(e) > a;
   const assets = new Map(project.assets.map((x) => [x.id, x]));
   const tracks = project.tracks.filter((t) => !t.hidden && t.type !== 'audio').map((t) => ({
     ...t,
     clips: layoutTrack(t, project).filter((l) => hit(l.start, l.end))
-      .map((l) => ({ s: l.start, d: l.duration, tr: l.transition, c: l.clip, a: assetSig(assets.get(l.clip.assetId)) })),
+      .map((l) => ({ s: l.start, d: l.duration, tr: l.transition, c: l.clip, a: assetSig(assets.get(l.clip.assetId), root) })),
   }));
   const st = project.subtitles || {};
   return {
-    settings: project.settings, logo: project.logo, logoAsset: assetSig(assets.get(project.logo?.assetId)), tracks,
+    settings: project.settings, logo: project.logo, logoAsset: assetSig(assets.get(project.logo?.assetId), root), tracks,
     subtitles: { enabled: st.enabled, style: st.style, cues: (st.cues || []).filter((c) => hit(c.start, c.end)) },
   };
 }
 
-const SOUNDY = /\.(mp3|wav|m4a|aac|ogg|flac|mp4|mov|webm|mkv)\b|"(audio|voice|music|sound|src)"/i;
-/** What the sound of frames a..b depends on: audio tracks and every clip that can carry sound there, with timing. */
-function soundOf(project, fps, a, b) {
-  const F = (t) => Math.round(t * fps);
-  const assets = new Map(project.assets.map((x) => [x.id, x]));
-  return project.tracks.filter((t) => !t.hidden).map((t) => ({
-    id: t.id, type: t.type, muted: t.muted, volume: t.volume,
-    clips: layoutTrack(t, project).filter((l) => F(l.start) <= b && F(l.end) > a).filter((l) => t.type === 'audio' || l.clip.kind === 'video' || l.clip.kind === 'audio' || (l.clip.kind === 'component' && SOUNDY.test(JSON.stringify(l.clip.props || {})) && /\.(mp3|wav|m4a|aac|ogg|flac|mp4|mov|webm|mkv)/i.test(JSON.stringify(l.clip.props || {}))) || (!l.clip.kind && l.clip.assetId))
-      .map((l) => ({ s: l.start, d: l.duration, c: l.clip, a: assetSig(assets.get(l.clip.assetId)) })),
-  }));
-}
-
 /** An asset's identity incl. its file's size/mtime, so replacing a media file invalidates the scenes using it. */
-function assetSig(a) {
+function assetSig(a, assetRoot) {
   if (!a) return null;
   let st = null;
   try { const s = fs.statSync(path.join(assetRoot, a.path)); st = [s.size, Math.round(s.mtimeMs)]; } catch { /* missing */ }
   return { id: a.id, path: a.path, st };
 }
 
-/** Join picture parts (stream copy) and sound parts (PCM, encoded to AAC once) into the final mp4. */
-function joinParts(videos, audios, out, meta) {
-  const listOf = (files, name) => {
-    const p = `${out}.${name}.txt`;
-    fs.writeFileSync(p, files.map((v) => `file '${v.replace(/'/g, "'\\''")}'`).join('\n'));
-    return p;
-  };
-  const vl = listOf(videos, 'video'), al = listOf(audios, 'audio');
-  const args = ['-hide_banner', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', vl, '-f', 'concat', '-safe', '0', '-i', al,
-    '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '320k', '-shortest', '-movflags', '+faststart',
-    '-metadata', `title=${meta.title}`, '-metadata', `comment=${meta.comment}`, out];
-  return new Promise((resolve, reject) => execFile('ffmpeg', args, { maxBuffer: 1 << 24 }, (err, _o, stderr) => {
-    fs.rmSync(vl, { force: true }); fs.rmSync(al, { force: true });
-    if (err) reject(new Error(`ghép cảnh lỗi: ${String(stderr || err.message).trim().split('\n').pop()}`)); else resolve();
-  }));
+/** Join picture parts (stream copy) and the sound (encoded to AAC) into the final mp4. */
+async function joinParts(videos, wav, out, meta, signal) {
+  const list = `${out}.video.txt`;
+  fs.writeFileSync(list, videos.map((v) => `file '${v.replace(/'/g, "'\\''")}'`).join('\n'));
+  try {
+    await run('ffmpeg', ['-hide_banner', '-v', 'error', '-nostdin', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-i', wav,
+      '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '320k', '-shortest', '-movflags', '+faststart',
+      '-metadata', `title=${meta.title}`, '-metadata', `comment=${meta.comment}`, out], signal);
+  } catch (e) { throw new Error(`ghép cảnh lỗi: ${e.message}`); } finally { fs.rmSync(list, { force: true }); }
 }
 
 /** Keep the scene cache bounded: drop parts unused for RENDER_PARTS_DAYS (default 14) days and leftovers. */
@@ -284,17 +315,37 @@ function pruneParts() {
   const maxAge = Number(process.env.RENDER_PARTS_DAYS || 14) * 86400e3;
   for (const f of fs.readdirSync(PARTS_DIR)) {
     const p = path.join(PARTS_DIR, f);
-    try { if (/\.tmp\./.test(f) || Date.now() - fs.statSync(p).mtimeMs > maxAge) fs.rmSync(p, { force: true }); } catch { /* gone */ }
+    // unfinished files: only old ones, a render in another process may still be writing
+    try { if (Date.now() - fs.statSync(p).mtimeMs > (/\.(tmp|mix)|^once-/.test(f) ? 6 * 3600e3 : maxAge)) fs.rmSync(p, { force: true }); } catch { /* gone */ }
   }
 }
 
-/** Render one frame of the timeline to a PNG (used by `vedit still` so Claude can look at its work). */
-export async function renderTimelineStill({ mediaBase, time, out, project = readProject(), scale = 0.5 }) {
-  await ensureBrowser();
-  const serveUrl = await getBundle();
-  const inputProps = { project, mediaBase };
-  const composition = await selectComposition({ serveUrl, id: 'Main', inputProps });
-  const frame = Math.min(composition.durationInFrames - 1, Math.max(0, Math.round(time * composition.fps)));
-  await renderStill({ serveUrl, composition, frame, output: out, inputProps, scale, imageFormat: /\.jpe?g$/i.test(out) ? 'jpeg' : 'png', ...(/\.jpe?g$/i.test(out) ? { jpegQuality: 92 } : {}) });
-  return out;
+/* ---------- stills ---------- */
+
+let still = null; // { key, renderer, timer }: kept open for a while, Claude often looks at several frames in a row
+let stillQueue = Promise.resolve();
+async function closeStill() { const s = still; still = null; clearTimeout(s?.timer); await s?.renderer.close().catch(() => {}); }
+
+/** Render one frame of the timeline to a PNG / JPEG (used by `vedit still` so Claude can look at its work). */
+export function renderTimelineStill({ mediaBase, time, out, project = readProject(), scale = 0.5, root = WORKSPACE }) {
+  const job = stillQueue.then(async () => {
+    const p = normalizeProject(structuredClone(project)), { fps } = p.settings, bundle = await getBundle();
+    const width = even(p.settings.width * scale), height = even(p.settings.height * scale), key = `${width}x${height}@${fps}`;
+    const total = Math.max(1, Math.round(projectDuration(p) * fps)), frame = Math.min(total - 1, Math.max(0, Math.round(time * fps)));
+    if (still && still.key !== key) await closeStill();
+    clearTimeout(still?.timer);
+    const work = workspaceFor(mediaBase), mp4 = path.join(work.dir, 'still.mp4');
+    try {
+      const cuts = await cutVideos(videoUses(p, fps, frame, frame, mediaBase, root), { dir: work.dir, urlOf: work.urlOf, side: Math.max(width, height) * 2 });
+      const page = { entry: pageOf(work, bundle), query: queryOf(writeJob(work, { project: p, mediaBase, width, height, cuts }), frame / fps), allowStatic: true };
+      still ??= { key, renderer: await openRenderer({ ...page, width, height, fps, encoder: 'x264', preset: 'fast', crf: 4, workers: 1, loadTimeout: LOAD_TIMEOUT }) };
+      await still.renderer.render({ ...page, output: mp4, duration: 1 / fps, audio: 'none', loadTimeout: LOAD_TIMEOUT });
+      await run('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-i', mp4, '-frames:v', '1', '-update', '1', ...(/\.jpe?g$/i.test(out) ? ['-q:v', '2'] : []), out]);
+    } catch (e) { await closeStill(); throw e; } finally { work.clean(); }
+    still.timer = setTimeout(() => { stillQueue = stillQueue.then(closeStill); }, 90000);
+    still.timer.unref();
+    return out;
+  });
+  stillQueue = job.catch(() => {});
+  return job;
 }

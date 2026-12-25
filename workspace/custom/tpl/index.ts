@@ -1,5 +1,5 @@
 // Template motion components (news, dialogue/podcast, whiteboard/doodle/VOX, business). Registered from ../index.tsx.
-import type React from 'react';
+import type { Component } from '@engine';
 import { BreakingIntro, NewsGradient, NewsTicker } from './News';
 import { ChatBubble, PodcastStudio } from './Dialogue';
 import { DoodleImage, PaperCutout, WhiteboardScene } from './Sketch';
@@ -9,7 +9,7 @@ import { Character3D, CharacterStage } from './Character3D';
 import { BarChart, DataTable, DocTitle, DocZoom, KeyPoints, ProcessFlow, VersusCompare } from './Explainer';
 import { ProductCTA, ProductIntro, ProductSpecs, ProductThumbnail } from './Product';
 
-export const templateComponents: Record<string, React.FC<any>> = {
+export const templateComponents: Record<string, Component> = {
   BreakingIntro, NewsGradient, NewsTicker,
   PodcastStudio, ChatBubble,
   WhiteboardScene, DoodleImage, PaperCutout,

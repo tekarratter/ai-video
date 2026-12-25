@@ -10,6 +10,13 @@ mkdir -p "$WS/custom" "$WS/.claude" "$HOME/.config/ai-video"
 cp "$TPL/CLAUDE.md" "$WS/CLAUDE.md"
 cp "$TPL/.claude/settings.json" "$WS/.claude/settings.json"
 
+# up to 0.1.0 components were written for Remotion and don't run any more: keep that folder as a backup, start with the new set
+if [ -e "$WS/custom/index.tsx" ] && grep -rqE "from ['\"](remotion|@remotion/)" "$WS/custom" --include='*.ts' --include='*.tsx'; then
+  old="$WS/custom-remotion-$(date +%Y%m%d-%H%M%S)"
+  mv "$WS/custom" "$old" && mkdir -p "$WS/custom"
+  echo "Component Remotion cũ đã được cất ở $old. Component tự viết cần viết lại cho Motion Canvas (xem CLAUDE.md)."
+fi
+
 # motion components: add new files and update the ones still identical to what an earlier image shipped;
 # files edited in the workspace (by the user or Claude) are kept. Known shipped versions: .image-sums (last start)
 # + docker/custom-history.sums (every committed version, from scripts/custom-history.mjs).

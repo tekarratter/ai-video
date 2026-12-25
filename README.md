@@ -1,11 +1,23 @@
 # AI Video Studio
 
-Trình dựng video chạy trên Remotion, làm việc cùng **Claude Code**. Chat trên panel và chat trong CLI là **cùng một phiên**.
+Trình dựng video bằng **Motion Canvas**, xuất MP4 bằng **seek2mp4**, làm việc cùng **Claude Code**. Chat trên panel và chat trong CLI là **cùng một phiên**.
+
+![Màn hình dựng phim](docs/images/editor.jpg)
+
+> **Bản 1.0.0 không còn dùng Remotion**, nên công ty trên 3 người không phải mua Remotion Company License.
+> Xem [các thay đổi và cách nâng cấp](CHANGELOG.md) và [giấy phép của từng thành phần](THIRD_PARTY.md).
+
+| | |
+|---|---|
+| ![Trang chủ](docs/images/home.jpg) | ![Chọn phần cứng render](docs/images/hardware.jpg) |
+| Trang chủ: tạo video từ bài viết, Word/PDF, video mẫu | Chọn phần cứng render |
+
+![Khung hình từ các video mẫu](docs/images/samples.jpg)
 
 ```
 ┌──────────────┬─────────────┬──────────────────────────┬─────────────┐
 │ Claude Code  │ Compositions│        Preview           │ Inspector   │
-│ (chat ⇄ CLI) │ Assets      │   (@remotion/player)     │ Jobs        │
+│ (chat ⇄ CLI) │ Assets      │   (Motion Canvas)        │ Jobs        │
 │              │ Motion      │                          │             │
 │              ├─────────────┴──────────────────────────┴─────────────┤
 │              │ Timeline: layer, clip, chuyển cảnh, phụ đề, playhead │
@@ -20,6 +32,7 @@ Trình dựng video chạy trên Remotion, làm việc cùng **Claude Code**. Ch
 
 ```bash
 npm install
+npx seek2mp4 setup   # một lần: tải Electron (~160 MB), kiểm tra GPU, render thử 1 giây
 npm run dev          # server :3001 + giao diện :5180  →  mở http://<máy>:5180
 ```
 
@@ -45,7 +58,8 @@ tmux attach -t ai-video      # thoát mà không tắt Claude: Ctrl+b rồi d
 Gõ ở terminal thì panel thấy, gõ ở panel thì terminal thấy. Panel còn có tab **Terminal** hiển thị chính màn hình CLI đó.
 
 Biến môi trường: `PORT` (3001), `WEB_PORT` (5180), `TMUX_SESSION` (ai-video), `CLAUDE_ARGS` (ví dụ `--model opus`),
-`CLAUDE_AUTOSTART=0` để không tự khởi động Claude, `WHISPER_MODEL` (small), `RENDER_CONCURRENCY` (2).
+`CLAUDE_AUTOSTART=0` để không tự khởi động Claude, `WHISPER_MODEL` (small),
+`RENDER_HARDWARE` (auto), `RENDER_CONCURRENCY` (0 = tự động). `scripts/start.sh` đọc thêm biến từ file `.runtime/env` nếu có.
 
 ## Triển khai bằng Docker (kèm Claude Code)
 
@@ -57,7 +71,7 @@ git clone https://github.com/tekarratter/ai-video.git && cd ai-video && docker c
 
 ## Tính năng
 
-- **Nội dung:** video, ảnh, nhạc (kéo thả hoặc tải file), **link YouTube/Vimeo/TikTok** (yt-dlp), motion graphic (component Remotion).
+- **Nội dung:** video, ảnh, nhạc (kéo thả hoặc tải file), **link YouTube/Vimeo/TikTok** (yt-dlp), motion graphic (component Motion Canvas).
 - **Tự chuyển định dạng khi nhập:** HEIC/TIFF → JPG, ảnh > 3840px được thu nhỏ, video HEVC/ProRes/10-bit/MOV → H.264 MP4
   (cạnh dài tối đa 1920px, đổi bằng `MAX_VIDEO_SIDE`). Upload chạy nền, xem tiến độ ở tab Jobs.
 - **Timeline:** track `sequence` (clip nối tiếp, có chuyển cảnh fade/slide/wipe/flip/clock-wipe), `overlay` (text/ảnh/video/motion đặt tự do), `audio`, phụ đề.
@@ -70,15 +84,20 @@ git clone https://github.com/tekarratter/ai-video.git && cd ai-video && docker c
 - **Đăng YouTube:** Jobs → Exports → ▶ YouTube (hoặc nút "Đăng YouTube" sau khi render). Lần đầu cần tạo OAuth client
   loại *Desktop app* trên Google Cloud (bật YouTube Data API v3) — hướng dẫn hiện ngay trong hộp thoại. Token lưu ở
   `~/.config/ai-video/youtube.json`. Project Google chưa qua audit của YouTube thì video đăng qua API bị khoá ở chế độ riêng tư.
-- **Render:** Remotion (`@remotion/renderer`) ra MP4 trong `workspace/exports/`. Có chế độ nháp (½ độ phân giải).
+- **Render:** seek2mp4 ra MP4 trong `workspace/exports/`, mã hóa bằng GPU nếu có. Có chế độ nháp (½ độ phân giải). Xem mục *Tốc độ render*.
 - **Video giới thiệu sản phẩm** (template): style banner bài viết của shop công nghệ (ảnh sản phẩm tràn khung, lớp màu thương hiệu,
   logo, nhãn, tiêu đề đậm 2 dòng), gồm các cảnh intro, thông số, giá + hotline. `vedit thumbnail` xuất ảnh thumbnail cùng style.
 - **Trang chọn template** (trang chủ → *Chọn template*, hoặc link `/#templates`): 3 tab — template dựng sẵn (lọc theo nhóm,
   khung hình), **phong cách phim** và mẫu của tôi (clone từ video). Tab *Phong cách phim* là ~100 phong cách của
   [Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) (tin tức phụ đề lớn, thủy mặc, neon, bản vẽ kỹ thuật, pixel RPG…):
   xem poster + phim mẫu, điền câu chuyện của bạn → Claude đọc `STYLE.md` của phong cách đó và dựng phim bằng component
-  Remotion. Server tự tải thư viện lần đầu (git sparse checkout ~70 MB vào `workspace/lemo-opuscar/`, nút *Cập nhật* để kéo
-  bản mới; `vedit styles [từ khoá]` để tra trong chat). Bản mô tả phong cách thuộc Lemo-Opuscar, giấy phép CC BY-NC 4.0.
+  Motion Canvas. Server tự tải thư viện lần đầu (git sparse checkout ~70 MB vào `workspace/lemo-opuscar/`, nút *Cập nhật* để kéo
+  bản mới; `vedit styles [từ khoá]` để tra trong chat). Bản mô tả phong cách thuộc Lemo-Opuscar, giấy phép CC BY-NC 4.0: **không dùng cho mục đích thương mại**. App nhắc điều này mỗi khi chọn phong cách:
+
+  ![Thông báo giấy phép khi chọn phong cách](docs/images/license.jpg)
+
+  <sub>Ảnh poster trong hình: Lemo-Opuscar, CC BY 4.0.</sub>
+
 - **Dựng lại theo phong cách** (nút tím cạnh Render trong dự án đang mở): chọn một trong ~100 phong cách → Claude dựng lại dự án
   hiện tại theo phong cách đó. Hai mức: *chỉ đổi hình ảnh* (giữ lời, giọng, thời lượng) hoặc *dựng lại toàn bộ*; mặc định nhân
   bản dự án gốc trước khi sửa.
@@ -89,22 +108,43 @@ git clone https://github.com/tekarratter/ai-video.git && cd ai-video && docker c
 
 ```
 server/      Express + WebSocket, cầu nối Claude (tmux + đọc transcript), render
-remotion/    Composition "Main" dựng timeline từ project.json
-shared/      Model timeline dùng chung (web, remotion, tools), IO, tải URL
+engine/      Bộ vẽ Motion Canvas: dựng timeline từ project.json, dùng cho cả xem trước và xuất video
+shared/      Model timeline dùng chung (web, engine, tools), IO, tải URL
 tools/       vedit.mjs (CLI cho Claude), transcribe.py
 mcp/         MCP server (HTTP /mcp trong server, stdio: mcp/stdio.mjs)
 web/         Giao diện React (Vite)
 workspace/   Thư mục làm việc của Claude: CLAUDE.md, project.json, media/, custom/, exports/
 ```
 
-`npm run studio` mở Remotion Studio gốc để debug composition.
+## Tốc độ render
+
+Bộ vẽ chỉ làm lại phần thay đổi trong khung hình, seek2mp4 lấy thẳng ảnh từ bộ nhớ của trình duyệt (không chụp ảnh màn hình ra file) rồi chuyển cho bộ mã hóa.
+Chọn phần cứng ở menu **▾** cạnh nút Render → **Phần cứng render**.
+
+| Lựa chọn | Dùng khi | Vẽ khung hình | Mã hóa | Đã thử thật |
+|---|---|---|---|---|
+| NVIDIA | GeForce, RTX, Quadro | Windows: GPU. Linux: CPU, riêng cảnh 3D dùng GPU | NVENC | Linux, RTX 3060 |
+| Intel Quick Sync | CPU Intel có đồ họa tích hợp | Windows: GPU. Linux: CPU | QSV / VA-API | Chưa |
+| Apple Silicon | Mac M1 trở lên | Metal | VideoToolbox nếu được, không thì x264 | Chưa |
+| CPU | Mọi máy | CPU | x264 | Linux, i7-7700 |
+
+Đo trên i7-7700 + RTX 3060, Linux, xuất bản chất lượng cao, gồm cả âm thanh và ghép cảnh:
+
+| Video mẫu | Dài | Bản cũ (Remotion, 4 luồng) | Bản 1.0.0 |
+|---|---|---|---|
+| `vox`, 1920×1080 | 14,6 giây | 53 giây | **14 giây** |
+| `news-60s`, 1080×1920 | 22 giây | 29 giây | **17 giây** |
+| `cartoon3d` (nhân vật 3D), 1920×1080 | 19 giây | chưa đo | 33 giây |
+
+Mỗi mẫu đo một lần; tốc độ thật tùy máy và nội dung. Nhiều blur, đổ bóng hoặc video chồng lớp thì chậm hơn. Trên Linux phần vẽ chạy bằng CPU, nên CPU nhiều nhân giúp nhiều hơn GPU mạnh.
 
 ## Phụ thuộc hệ thống
 
-`ffmpeg`, `tmux`, `claude` (Claude Code CLI), Python 3 + `faster-whisper`, `yt-dlp`
-(`pip install --user faster-whisper yt-dlp pillow-heif`). Lần render đầu tiên Remotion sẽ tải Chrome headless shell.
+Node.js ≥ 22.12, `ffmpeg`, `tmux`, `claude` (Claude Code CLI), Python 3 + `faster-whisper`, `yt-dlp`
+(`pip install --user faster-whisper yt-dlp pillow-heif`). Trên Linux không có màn hình, Electron cần thêm vài thư viện:
+`sudo apt install libnss3 libgtk-3-0 libgbm1 libasound2` (Ubuntu 24.04: `libasound2t64`, `libgtk-3-0t64`).
 
-## Giấy phép Remotion
+## Giấy phép
 
-Remotion miễn phí cho cá nhân và công ty dưới 4 người. Với tổ chức lớn hơn cần mua
-[company license](https://remotion.pro/license).
+Mã nguồn: [Apache-2.0](LICENSE). Motion Canvas theo MIT, seek2mp4 theo Apache-2.0; cả hai dùng được cho công ty mọi quy mô, không mất phí.
+Font, nhạc, ảnh demo và thư viện phong cách có giấy phép riêng, trong đó phong cách Lemo-Opuscar **không** cho dùng thương mại: xem [THIRD_PARTY.md](THIRD_PARTY.md).

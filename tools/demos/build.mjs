@@ -5,12 +5,12 @@
 // Usage: node tools/demos/build.mjs [id…] [--no-render] [--render-only]
 // Sources (CC photos, Big Buck Bunny, Incompetech music) are listed in sources.json with their attributions.
 import fs from 'node:fs';
-import http from 'node:http';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { ROOT, CACHE_DIR, probe } from '../../shared/store.mjs';
+import { openStudio } from '../film.mjs';
 import { synthesize } from '../../shared/tts.mjs';
 import { trackById } from '../../shared/library.mjs';
 import { layoutTrack, projectDuration } from '../../shared/timeline.js';
@@ -410,36 +410,19 @@ const BUILDERS = {
 
 /* ---------------- preview render ---------------- */
 async function renderPreviews(ids) {
-  const { bundle } = await import('@remotion/bundler');
-  const { renderMedia, renderStill, selectComposition } = await import('@remotion/renderer');
-  // serve demos/<id>/media at http://127.0.0.1:<port>/<id>/media/…
-  const srv = http.createServer((req, res) => {
-    const f = path.join(DEMOS, decodeURIComponent(new URL(req.url, 'http://x').pathname));
-    if (!f.startsWith(DEMOS) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.statusCode = 404; return res.end(); }
-    const size = fs.statSync(f).size, m = /bytes=(\d+)-(\d*)/.exec(req.headers.range || '');
-    const type = { '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.m4a': 'audio/mp4' }[path.extname(f)] || 'application/octet-stream';
-    if (m) { const a = +m[1], b = m[2] ? +m[2] : size - 1; res.writeHead(206, { 'access-control-allow-origin': '*', 'content-type': type, 'content-range': `bytes ${a}-${b}/${size}`, 'accept-ranges': 'bytes', 'content-length': b - a + 1 }); fs.createReadStream(f, { start: a, end: b }).pipe(res); }
-    else { res.writeHead(200, { 'access-control-allow-origin': '*', 'content-type': type, 'content-length': size, 'accept-ranges': 'bytes' }); fs.createReadStream(f).pipe(res); }
-  });
-  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
-  const port = srv.address().port;
-  const serveUrl = await bundle({ entryPoint: path.join(ROOT, 'remotion', 'index.ts'), webpackOverride: (c) => ({ ...c, resolve: { ...c.resolve, alias: { ...(c.resolve?.alias || {}), '@custom': path.join(ROOT, 'workspace', 'custom') } } }) });
   fs.mkdirSync(PUBLIC, { recursive: true });
   for (const id of ids) {
-    const project = JSON.parse(fs.readFileSync(path.join(DEMOS, id, 'project.json'), 'utf8'));
-    const inputProps = { project, mediaBase: `http://127.0.0.1:${port}/${id}` };
-    const composition = await selectComposition({ serveUrl, id: 'Main', inputProps });
-    const tmp = path.join(PUBLIC, `${id}.tmp.mp4`), out = path.join(PUBLIC, `${id}.mp4`);
-    process.stderr.write(`render ${id} (${(composition.durationInFrames / 30).toFixed(1)}s)\n`);
-    let last = 0;
-    await renderMedia({ serveUrl, composition, inputProps, codec: 'h264', outputLocation: tmp, scale: 0.5, crf: 27, concurrency: 2,
-      onProgress: ({ progress }) => { if (progress - last > 0.25) { last = progress; process.stderr.write(`  ${Math.round(progress * 100)}%\n`); } } });
-    await ff(['-i', tmp, '-c', 'copy', '-movflags', '+faststart', out]); fs.rmSync(tmp);
+    const dir = path.join(DEMOS, id), project = JSON.parse(fs.readFileSync(path.join(dir, 'project.json'), 'utf8'));
+    const studio = await openStudio(dir), tmp = path.join(CACHE_DIR, 'demo-render');
+    process.stderr.write(`render ${id} (${projectDuration(project).toFixed(1)}s)\n`);
+    fs.cpSync(path.join(dir, 'media'), path.join(tmp, 'media'), { recursive: true });
+    const job = await studio.video(project, { projectDir: tmp, quality: 'draft', projectId: `demo-${id}` });
+    await ff(['-i', path.join(tmp, 'exports', path.basename(job.file)), '-c', 'copy', '-movflags', '+faststart', path.join(PUBLIC, `${id}.mp4`)]);
     // poster: a frame ~40% in (after the intro animations)
-    const frame = Math.min(composition.durationInFrames - 1, Math.round(composition.durationInFrames * (project.demoPoster ?? 0.4)));
-    await renderStill({ serveUrl, composition, inputProps, frame, output: path.join(PUBLIC, `${id}.jpg`), imageFormat: 'jpeg', jpegQuality: 78, scale: 0.5 });
+    await studio.still(project, projectDuration(project) * (project.demoPoster ?? 0.4), path.join(PUBLIC, `${id}.jpg`), 0.5);
+    studio.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
   }
-  srv.close();
 }
 
 const ids = only.length ? only : Object.keys(BUILDERS);
@@ -460,3 +443,4 @@ const index = Object.fromEntries(fs.readdirSync(DEMOS).filter((id) => fs.existsS
 fs.mkdirSync(PUBLIC, { recursive: true });
 fs.writeFileSync(path.join(PUBLIC, 'index.json'), JSON.stringify(index, null, 1));
 console.log(JSON.stringify(index, null, 1));
+process.exit(0); // the renderer stays warm for a while

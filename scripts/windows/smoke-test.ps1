@@ -1,6 +1,6 @@
 ﻿# Chạy thử AI Video Studio với dữ liệu mẫu nhỏ trong một workspace tạm có tên tiếng Việt
 # (không đụng vào workspace\ thật). Kiểm tra: server, nhập ảnh/âm thanh tên có dấu, ffmpeg (khung hình,
-# bảng khung hình có chữ), faster-whisper trên CPU, render Remotion ra MP4, sao lưu .zip, clone video mẫu thành template.
+# bảng khung hình có chữ), faster-whisper trên CPU, render ra MP4, sao lưu .zip, clone video mẫu thành template.
 #   ai-video.bat -Test        (hoặc: powershell -ExecutionPolicy Bypass -File scripts\windows\smoke-test.ps1)
 param([string]$WhisperModel = 'tiny', [int]$Port = 3011)
 . "$PSScriptRoot\common.ps1"
@@ -8,7 +8,7 @@ Initialize-AiVideoEnv
 Set-Location $Root
 $ErrorActionPreference = 'Continue'
 
-# phải nằm ngay trong thư mục repo: component trong custom\ import '../../remotion/…'
+# nằm trong thư mục repo cho gọn (đã có trong .gitignore)
 $ws = Join-Path $Root '.smoke-thử nghiệm'
 $results = [ordered]@{}
 function Check([string]$name, [bool]$ok, [string]$detail = '') {
@@ -73,7 +73,7 @@ try {
     $tr | Select-Object -Last 8 | Write-Host
     Check 'Whisper trên CPU' ([bool]($tr -match 'language=vi')) ("{0:N1}s" -f $sw.Elapsed.TotalSeconds)
 
-    Write-Step 'Render nháp bằng Remotion (lần đầu phải đóng gói webpack, hơi lâu)…'
+    Write-Step 'Render nháp ra MP4…'
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $r = Vedit render --draft --range 0-4
     $sw.Stop()

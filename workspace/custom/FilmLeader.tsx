@@ -1,30 +1,29 @@
-import React from 'react';
-import { AbsoluteFill, random, useCurrentFrame, useVideoConfig } from 'remotion';
+/** @jsxImportSource @motion-canvas/2d/lib */
+import { Box, Fill, Vector, random, useClip } from '@engine';
 
 /** Classic film leader countdown (5‑4‑3‑2‑1 with the rotating sweep and crosshair). Full scene, ~5s. */
-export const FilmLeader: React.FC<{ from?: number; color?: string }> = ({ from = 5, color = '#d9d0bf' }) => {
-  const frame = useCurrentFrame();
-  const { fps, width, height, durationInFrames } = useVideoConfig();
-  const per = Math.max(1, Math.floor(durationInFrames / from));
-  const idx = Math.min(from - 1, Math.floor(frame / per));
-  const p = (frame - idx * per) / per;
-  const side = Math.min(width, height);
-  const R = side * 0.36;
-  const cx = width / 2, cy = height / 2;
-  const a = p * Math.PI * 2 - Math.PI / 2;
-  const sweep = `M${cx} ${cy} L${cx} ${cy - R * 2} A${R * 2} ${R * 2} 0 ${p > 0.5 ? 1 : 0} 1 ${cx + Math.cos(a) * R * 2} ${cy + Math.sin(a) * R * 2} Z`;
-  const flick = 0.9 + random(`f${frame}`) * 0.1;
+export const FilmLeader = ({ from = 5, color = '#d9d0bf' }: { from?: number; color?: string }) => {
+  const { frame, width, height, duration } = useClip();
+  const per = Math.max(1, Math.floor(duration / from));
+  const idx = () => Math.min(from - 1, Math.floor(frame() / per));
+  const side = Math.min(width, height), R = side * 0.36, cx = width / 2, cy = height / 2;
+  const sweep = () => {
+    const p = Math.min(0.9999, (frame() - idx() * per) / per), a = p * Math.PI * 2 - Math.PI / 2;
+    return `M${cx} ${cy} L${cx} ${cy - R * 2} A${R * 2} ${R * 2} 0 ${p > 0.5 ? 1 : 0} 1 ${cx + Math.cos(a) * R * 2} ${cy + Math.sin(a) * R * 2} Z`;
+  };
   return (
-    <AbsoluteFill style={{ background: '#1a1814', filter: `sepia(.3) brightness(${flick})` }}>
-      <svg width={width} height={height}>
-        <path d={sweep} fill="#5b554b" />
-        <line x1={0} y1={cy} x2={width} y2={cy} stroke="#111" strokeWidth={side * 0.006} />
-        <line x1={cx} y1={0} x2={cx} y2={height} stroke="#111" strokeWidth={side * 0.006} />
-        <circle cx={cx} cy={cy} r={R} stroke={color} strokeWidth={side * 0.012} fill="none" />
-        <circle cx={cx} cy={cy} r={R * 0.82} stroke={color} strokeWidth={side * 0.006} fill="none" />
-        <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central" fill={color} fontFamily="Georgia, serif" fontWeight="bold" fontSize={R * 1.25}>{from - idx}</text>
-      </svg>
-      <AbsoluteFill style={{ background: 'radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.75) 100%)' }} />
-    </AbsoluteFill>
+    <Fill css={() => ({ background: '#1a1814', filter: `sepia(.3) brightness(${0.9 + random(`f${frame()}`) * 0.1})`, overflow: 'hidden' })}>
+      <Vector css={{ position: 'absolute', left: 0, top: 0, width, height }} shapes={() => [
+        { d: sweep(), fill: '#5b554b' },
+        { line: [0, cy, width, cy], stroke: '#111', width: side * 0.006 },
+        { line: [cx, 0, cx, height], stroke: '#111', width: side * 0.006 },
+        { circle: [cx, cy, R], stroke: color, width: side * 0.012 },
+        { circle: [cx, cy, R * 0.82], stroke: color, width: side * 0.006 },
+      ]} />
+      <Fill css={{ alignItems: 'center', justifyContent: 'center' }}>
+        <Box css={{ color, fontFamily: 'Georgia, serif', fontWeight: 700, fontSize: R * 1.25, lineHeight: 1 }}>{() => String(from - idx())}</Box>
+      </Fill>
+      <Fill css={{ background: 'radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.75) 100%)' }} />
+    </Fill>
   );
 };

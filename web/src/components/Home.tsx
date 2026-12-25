@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { components, componentDefaults } from '@custom';
-import { Player, Thumbnail } from '@remotion/player';
+import { ComponentTile } from './Player';
 import { flushSave, rememberProject, useStore } from '../store';
 import { api } from './Account';
+import { StyleLicense } from './StyleLicense';
 import { Icon } from './Icon';
 import { VoicePicker, useVoices } from './AudioLibrary';
 import { askClaude } from './ChatPanel';
@@ -70,20 +71,11 @@ const timeAgo = (t?: number) => {
 
 /** Live preview of a template: its motion component with sample props (plays on hover). */
 const TemplatePreview: React.FC<{ t: Template; play: boolean }> = ({ t, play }) => {
-  const C = components[t.preview.component];
   const [w, h] = dims(t.sizes[0]);
-  const Comp = useMemo(() => {
-    if (!C) return null;
-    const bg = t.preview.bg;
-    const Wrapped: React.FC<any> = (p) => <div style={{ position: 'absolute', inset: 0, background: bg }}><C {...p} /></div>;
-    return Wrapped;
-  }, [C, t.preview.bg]);
-  if (!Comp) return <div className="tpl-thumb-empty">{t.icon}</div>;
+  const empty = () => <div className="tpl-thumb-empty">{t.icon}</div>;
+  if (!components[t.preview.component]) return empty();
   const props = { ...(componentDefaults[t.preview.component] || {}), ...(t.preview.props || {}) };
-  const common = { component: Comp, inputProps: props, compositionWidth: w, compositionHeight: h, fps: 30, durationInFrames: 180, acknowledgeRemotionLicense: true, style: { height: '100%', aspectRatio: `${w} / ${h}` } };
-  return play
-    ? <Player {...common} autoPlay loop controls={false} errorFallback={() => <div className="tpl-thumb-empty">{t.icon}</div>} />
-    : <Thumbnail {...common} frameToDisplay={t.preview.frame ?? 60} errorFallback={() => <div className="tpl-thumb-empty">{t.icon}</div>} />;
+  return <ComponentTile component={t.preview.component} props={props} width={w} height={h} durationInFrames={180} background={t.preview.bg} frame={t.preview.frame ?? 60} play={play} style={{ height: '100%', aspectRatio: `${w} / ${h}` }} errorFallback={empty} />;
 };
 
 /** Library style card: poster, the demo film plays muted on hover. */
@@ -362,7 +354,7 @@ export const TemplateDialog: React.FC<{ t: Template; demo?: DemoInfo; onClose: (
                 {!!(t.style.vi?.uses || t.style.uses).length && <div className="char-chips">{(t.style.vi?.uses || t.style.uses).map((u) => <span key={u} className="char-chip">{u}</span>)}</div>}
                 {t.style.imageGen && <div className="small warn-box">✦ Phong cách này vẽ hình bằng công cụ tạo ảnh AI (Codex CLI hoặc tương tự). Không có thì Claude không làm được.</div>}
                 <a className="link-btn" href={t.style.page} target="_blank" rel="noreferrer">Xem trang phong cách (Lemo-Opuscar) ↗</a>
-                <div className="muted small">Bản mô tả phong cách: Lemo-Opuscar, giấy phép CC BY-NC 4.0 (phi thương mại).</div>
+                <StyleLicense name={t.style.en} onAsk={() => { onClose(); showEditor(); }} />
               </>
             )}
             {demo && !t.user && (

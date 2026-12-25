@@ -1,9 +1,9 @@
-import type { PlayerRef } from '@remotion/player';
+import type { PlayerHandle } from './components/Player';
 import { findClip, layoutTrack, splitClip, newId } from '../../shared/timeline.js';
 import { useStore } from './store';
 
-/** The single Remotion Player instance (owned by <Preview/>), shared with the timeline & shortcuts. */
-export const player: { ref: PlayerRef | null } = { ref: null };
+/** The single main player (owned by <Preview/>), shared with the timeline & shortcuts. */
+export const player: { ref: PlayerHandle | null } = { ref: null };
 
 export function fps() {
   return useStore.getState().project?.settings.fps || 30;

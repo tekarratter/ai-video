@@ -17,6 +17,7 @@ import { listVoices, synthesize, ttsFileName } from '../shared/tts.mjs';
 import { LANGS, TTS_LANGS, dubAsset } from '../shared/dub.mjs';
 import { ClaudeBridge } from './claude.mjs';
 import { HAS_TMUX, NO_TMUX_MSG, unzip, zipToStdout } from '../shared/platform.mjs';
+import * as hardware from './hardware.mjs';
 import { renderProject, renderStopper, renderTimelineStill } from './render.mjs';
 import * as youtube from './youtube.mjs';
 import * as auth from './auth.mjs';
@@ -128,7 +129,7 @@ function startJob(type, label, fn, { onFinish } = {}) {
     .catch((e) => {
       console.error(`[job ${type}]`, e);
       const msg = String(e.message || e).split('\n')[0];
-      const hint = /delayRender|timeout|Request closed|Target closed/i.test(msg) ? ' (thiếu RAM hoặc video nặng — thử Render nháp / đóng bớt ứng dụng)' : '';
+      const hint = /timeout|Request closed|Target closed/i.test(msg) ? ' (thiếu RAM hoặc video nặng — thử Render nháp / đóng bớt ứng dụng)' : '';
       update({ stage: 'error', error: msg.slice(0, 400) + hint, finishedAt: Date.now() });
       finished();
     });
@@ -768,6 +769,14 @@ app.post('/api/telegram/admin/test', tgAdmin(async (req) => {
 // YouTube upload of it, is still running
 const exportBusy = (project, name, mtime) => [...jobs.values()].some((j) => !['done', 'error'].includes(j.stage)
   && (String(j.file || '').endsWith(`/${name}`) || (j.type === 'render' && j.projectId === project && mtime >= j.startedAt - 1000)));
+const hardwareStatus = async (req, opts) => ({ ...(await hardware.status(opts)), canEdit: req.user?.role === 'admin' });
+app.get('/api/hardware', async (req, res) => {
+  try { res.json(await hardwareStatus(req, { fresh: !!req.query.fresh })); } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.put('/api/hardware', async (req, res) => {
+  if (req.user?.role !== 'admin') return res.status(403).json({ error: 'Chỉ admin đổi được phần cứng render' });
+  try { hardware.saveSettings(req.body || {}); res.json(await hardwareStatus(req)); } catch (e) { res.status(400).json({ error: e.message }); }
+});
 app.get('/api/cleanup', (req, res) => res.json(cleanup.scan(exportBusy)));
 app.post('/api/cleanup', (req, res) => {
   const r = cleanup.remove(req.body || {}, exportBusy);

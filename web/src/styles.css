@@ -23,7 +23,7 @@
 }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
-body { background: var(--bg); color: var(--text); font: 13px/1.4 Inter, system-ui, sans-serif; overflow: hidden; }
+body { background: var(--bg); color: var(--text); font: 13px/1.4 Inter, system-ui, sans-serif, "Noto Color Emoji"; overflow: hidden; }
 button, input, select, textarea { font: inherit; color: inherit; }
 code { font-family: 'JetBrains Mono', Menlo, Consolas, monospace; font-size: 0.92em; background: #0003; padding: 1px 4px; border-radius: 4px; }
 a { color: #6ea8ff; }
@@ -771,3 +771,14 @@ table.users td, table.users th { padding: 5px 4px; border-bottom: 1px solid var(
   .restyle-body { grid-template-columns: minmax(0, 1fr); }
   .restyle-grid { max-height: 45vh; }
 }
+
+/* render hardware, style licence */
+.hw-modal { width: min(620px, 100%); }
+.hw-machine { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; color: var(--muted); }
+.hw-machine b { color: var(--text); font-weight: 600; }
+.hw-off { opacity: .6; }
+.hw-tag { font-size: 11px; margin-left: 6px; color: var(--muted); }
+.hw-tag.ok { color: #4ade80; }
+.license-box { border: 1px solid #b4530980; background: #f59e0b14; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; line-height: 1.5; }
+.license-box summary { cursor: pointer; font-weight: 600; }
+.license-box ul { margin: 8px 0; padding-left: 18px; display: grid; gap: 6px; }

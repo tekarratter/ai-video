@@ -52,7 +52,7 @@ async function ffmpeg(args) {
 }
 
 async function api(method, url, body, { retries = method === 'GET' ? 20 : 0 } = {}) {
-  // GETs (job polling) retry: while a render bundles with webpack the server can be too busy to accept a
+  // GETs (job polling) retry: while a render is being prepared the server can be too busy to accept a
   // connection for a while — common on slow CPU-only machines.
   let r;
   for (let i = 0; ; i++) {
@@ -664,7 +664,7 @@ const commands = {
                                          clone a reference video: shots, word-timed speech, beats, palettes →
                                          templates/<id>/ANALYSIS.md, TIMELINE.md, sheet JPGs; --save makes it a template
   templates                              user templates made from reference videos (templates/<id>/TEMPLATE.md)
-  render [--draft] [--range 0-10]        export MP4 via Remotion (needs server)
+  render [--draft] [--range 0-10]        export MP4 (needs server)
   youtube <exports/x.mp4> --title t [--description d] [--tags a,b] [--privacy private] [--shorts]   upload to YouTube
   article <url> [--import [all|1,3]] [--max 24] [--refresh] [--json]
                                          read a news/blog/forum article: title, text, images in order; --import adds its images as assets

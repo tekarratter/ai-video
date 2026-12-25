@@ -1,4 +1,4 @@
-# AI Video Studio — editor + Remotion renderer + Claude Code (+ optional Vietnamese/English TTS).
+# AI Video Studio — editor + seek2mp4 renderer + Claude Code (+ optional Vietnamese/English TTS).
 #   docker compose up -d --build        →  http://<host>:5180   (admin / Hoang2026, đổi ngay)
 # Build args:
 #   WITH_TTS=1   VieNeu-TTS (tiếng Việt) + Kokoro (English) — thêm ~1.5 GB
@@ -21,13 +21,13 @@ ENV DEBIAN_FRONTEND=noninteractive \
     DISABLE_AUTOUPDATER=1 \
     CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1
 
-# system tools + libraries for the headless Chrome used by Remotion + fonts with Vietnamese glyphs
+# system tools + libraries for the Electron used by seek2mp4 + fonts with Vietnamese glyphs
 RUN apt-get update && apt-get install -y --no-install-recommends \
       tini tmux ffmpeg zip unzip curl ca-certificates git procps poppler-utils \
       python3 python3-venv python3-pip \
       fonts-noto-core fonts-noto-color-emoji fonts-dejavu-core fontconfig \
       libnss3 libdbus-1-3 libatk1.0-0 libatk-bridge2.0-0 libgbm1 libasound2 libxrandr2 libxkbcommon0 \
-      libxfixes3 libxcomposite1 libxdamage1 libpango-1.0-0 libcairo2 libcups2 libdrm2 libxshmfence1 libx11-xcb1 \
+      libxfixes3 libxcomposite1 libxdamage1 libpango-1.0-0 libcairo2 libcups2 libdrm2 libxshmfence1 libx11-xcb1 libgtk-3-0 libxss1 libva2 libva-drm2 vainfo intel-media-va-driver \
     && rm -rf /var/lib/apt/lists/*
 
 # Python: HEIC conversion, Whisper, yt-dlp, Google Drive downloads (+ TTS)
@@ -55,8 +55,8 @@ COPY --chown=node:node package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund && npm cache clean --force
 
 COPY --chown=node:node . .
-# Chrome for Remotion rendering, downloaded at build time
-RUN npx remotion browser ensure \
+# Electron for rendering, downloaded at build time (its self-test needs no GPU)
+RUN npx seek2mp4 setup \
     && mv workspace workspace-template && mkdir -p workspace logs library/music
 
 ENV PORT=3001 WEB_PORT=5180
