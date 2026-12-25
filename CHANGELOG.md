@@ -1,5 +1,17 @@
 # Các thay đổi
 
+## 1.0.1
+
+### Sửa lỗi
+
+- **Phần tử biến mất vài khung hình khi xuất video** (ví dụ cột biểu đồ, nhãn giá bật ra). Có hai nguyên nhân trong bộ nhớ đệm hình của bộ vẽ: ảnh đệm cũ không được bỏ khi nội dung đổi, và ảnh đệm được lưu lúc phần tử đang co về 0. Lỗi phụ thuộc số trang dựng song song nên không phải lần render nào cũng gặp. Đã kiểm tra 14 video mẫu, từng khung, với bản không dùng bộ đệm.
+- Video mẫu trong `web/public/demos/` được dựng lại bằng bộ vẽ đã sửa.
+
+### Mới
+
+- **Linux + NVIDIA: vẽ hình bằng GPU qua OpenGL**, bật sẵn khi có card NVIDIA. Trên i7-7700 + RTX 3060, 13 video mẫu 2D nhanh hơn 10–50% so với vẽ bằng CPU. Video có nhân vật 3D giữ cách cũ. Tắt trong hộp thoại Phần cứng render hoặc bằng `RENDER_GPU_DRAW=0`. Nếu trình duyệt báo lỗi GPU, app render lại bằng CPU.
+- `scripts/install-tts.sh` dùng Python 3.12 riêng khi máy có `uv`; `THIRD_PARTY.md` ghi giấy phép các model giọng đọc.
+
 ## 1.0.0: chuyển từ Remotion sang Motion Canvas
 
 ### Vì sao

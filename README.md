@@ -123,7 +123,7 @@ Chọn phần cứng ở menu **▾** cạnh nút Render → **Phần cứng ren
 
 | Lựa chọn | Dùng khi | Vẽ khung hình | Mã hóa | Đã thử thật |
 |---|---|---|---|---|
-| NVIDIA | GeForce, RTX, Quadro | Windows: GPU. Linux: CPU, riêng cảnh 3D dùng GPU | NVENC | Linux, RTX 3060 |
+| NVIDIA | GeForce, RTX, Quadro | Windows: GPU. Linux: GPU qua OpenGL (bật sẵn, tắt được trong cài đặt); khung hình vẫn chép về RAM trước khi mã hóa | NVENC | Linux, RTX 3060 |
 | Intel Quick Sync | CPU Intel có đồ họa tích hợp | Windows: GPU. Linux: CPU | QSV / VA-API | Chưa |
 | Apple Silicon | Mac M1 trở lên | Metal | VideoToolbox nếu được, không thì x264 | Chưa |
 | CPU | Mọi máy | CPU | x264 | Linux, i7-7700 |
@@ -132,11 +132,19 @@ Chọn phần cứng ở menu **▾** cạnh nút Render → **Phần cứng ren
 
 | Video mẫu | Dài | Bản cũ (Remotion, 4 luồng) | Bản 1.0.0 |
 |---|---|---|---|
-| `vox`, 1920×1080 | 14,6 giây | 53 giây | **14 giây** |
-| `news-60s`, 1080×1920 | 22 giây | 29 giây | **17 giây** |
+| `vox`, 1920×1080 | 14,6 giây | 53 giây | **11,5 giây** (vẽ bằng CPU: 14) |
+| `news-60s`, 1080×1920 | 22 giây | 29 giây | **16 giây** (vẽ bằng CPU: 21) |
+| `doodle`, 1920×1080 | 9,8 giây | chưa đo | **8,3 giây** (vẽ bằng CPU: 16) |
 | `cartoon3d` (nhân vật 3D), 1920×1080 | 19 giây | chưa đo | 33 giây |
 
-Mỗi mẫu đo một lần; tốc độ thật tùy máy và nội dung. Nhiều blur, đổ bóng hoặc video chồng lớp thì chậm hơn. Trên Linux phần vẽ chạy bằng CPU, nên CPU nhiều nhân giúp nhiều hơn GPU mạnh.
+Mỗi mẫu đo một lần; tốc độ thật tùy máy và nội dung. Nhiều blur, đổ bóng hoặc video chồng lớp thì chậm hơn. 
+
+**Linux + NVIDIA:** trình duyệt vẽ canvas bằng GPU qua OpenGL (EGL). Trên máy thử, 13 video mẫu 2D nhanh hơn 10–50% so với vẽ bằng CPU, hình lệch không quá mức mắt thấy được (PSNR từ 36 dB). Giới hạn còn lại:
+
+- seek2mp4 chưa lấy được khung hình thẳng từ GPU trên Linux, nên mỗi khung vẫn chép về RAM. Vì vậy chế độ này chạy 3 trang song song (nhiều hơn thì chậm đi).
+- Video có nhân vật 3D vẫn vẽ theo cách cũ (WebGL trên GPU, ghép hình bằng CPU): ở chế độ GPU đầy đủ, vật liệu 3D bị đen.
+- Vulkan không dùng được trên máy thử: tiến trình đồ họa của trình duyệt sập.
+- Tắt bằng ô *Vẽ hình bằng GPU NVIDIA* trong hộp thoại Phần cứng render, hoặc `RENDER_GPU_DRAW=0`.
 
 ## Phụ thuộc hệ thống
 

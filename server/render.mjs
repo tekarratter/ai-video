@@ -8,7 +8,7 @@ import { SAFE_ZONES, applySafeZone, assetById, clipSounds, layoutTrack, normaliz
 import { openFilm } from './film.mjs';
 import { getBundle } from './bundle.mjs';
 import { mixAudio } from './audio.mjs';
-import { detect, renderPlan, vtFailed } from './hardware.mjs';
+import { detect, renderPlan, vtFailed, gpuDrawFailed, GPU_DRAW_ENV } from './hardware.mjs';
 
 const PARTS_DIR = path.join(CACHE_DIR, 'render-parts');
 const WORK_DIR = path.join(CACHE_DIR, 'render-work'); // job files and video cuts of running renders
@@ -46,7 +46,9 @@ const gpuWebgl = async () => process.platform === 'linux' && (await detect()).op
  * Linux: WebGL runs on the CPU (SwiftShader) unless asked. On an RTX 3060 the GPU drew the 3D scenes 3× faster; pages
  * without WebGL got slower, so only projects with 3D use it.
  */
-const webglEnv = (project, gpu) => (gpu && !process.env.SEEK2MP4_CPU_WEBGL && project.tracks.some((t) => t.clips.some((c) => WEBGL.has(c.component))) ? { SEEK2MP4_CPU_WEBGL: 'nvidia' } : {});
+const usesWebgl = (project) => project.tracks.some((t) => t.clips.some((c) => WEBGL.has(c.component)));
+const webglEnv = (project, gpu) => (gpu && !process.env.SEEK2MP4_CPU_WEBGL && usesWebgl(project) ? { SEEK2MP4_CPU_WEBGL: 'nvidia' } : {});
+const gpuDrawEnv = () => ({ ...GPU_DRAW_ENV, SEEK2MP4_CHROMIUM_ARGS: [process.env.SEEK2MP4_CHROMIUM_ARGS, GPU_DRAW_ENV.SEEK2MP4_CHROMIUM_ARGS].filter(Boolean).join(' ') });
 
 async function openRenderer(opts, env) {
   try { return await openFilm(opts, env); } catch (e) {
@@ -146,7 +148,7 @@ export async function renderProject(opts) {
   const draft = quality === 'draft', signal = stopper?.signal;
 
   report({ stage: 'bundle' });
-  const [bundle, plan] = await Promise.all([getBundle(), renderPlan({ draft })]);
+  const [bundle, plan] = await Promise.all([getBundle(), renderPlan({ draft, webgl: usesWebgl(project) })]);
   stopper?.check();
   report({ hardware: plan.label, note: plan.note });
 
@@ -180,7 +182,7 @@ export async function renderProject(opts) {
   report({ stage: 'render', progress: 0, scenes, reused: segs.length - todo.length, sceneCount: segs.length });
 
   const work = workspaceFor(mediaBase);
-  let renderer = null;
+  let renderer = null, retry = false;
   const audio = fs.existsSync(wav) ? Promise.resolve() : mixAudio({ sounds, resolve: (p) => path.join(root, decodeURIComponent(p)), from: f0 / fps, to: (f1 + 1) / fps, out: wav, signal });
   audio.catch(() => {}); // awaited below, after the picture
   try {
@@ -196,7 +198,8 @@ export async function renderProject(opts) {
       report({ current: 'mở bộ render' });
       const first = await next;
       const options = { entry: pageOf(work, bundle), query: queryOf(first.job, todo[0].a / fps), allowStatic: true, width, height, fps, encoder: plan.encoder, preset: plan.preset, qp: plan.qp, crf: plan.crf, workers: plan.workers, loadTimeout: LOAD_TIMEOUT, holdFrames: true };
-      try { renderer = await openRenderer(options, webglEnv(project, await gpuWebgl())); } catch (e) {
+      try { renderer = await openRenderer(options, plan.gpuDraw ? gpuDrawEnv() : webglEnv(project, await gpuWebgl())); } catch (e) {
+        if (plan.gpuDraw && !stopper?.stopped) throw Object.assign(e, { gpuDraw: true });
         if (plan.encoder === 'vt') { vtFailed(); await work.clean(); return renderProject(opts); }
         throw e;
       }
@@ -214,7 +217,7 @@ export async function renderProject(opts) {
           entry: pageOf(work, bundle), query: queryOf(jobUrl, s.a / fps), output: tmp, duration: n / fps, audio: 'none', loadTimeout: LOAD_TIMEOUT, signal, allowStatic: true,
           onProgress: (k) => report({ progress: Math.min(0.96, ((done + k) / totalFrames) * 0.96), renderedFrames: done + k }),
         });
-      } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
+      } catch (e) { fs.rmSync(tmp, { force: true }); throw plan.gpuDraw && !stopper?.stopped && /GPU|Chromium/i.test(e.message) ? Object.assign(e, { gpuDraw: true }) : e; }
       fs.renameSync(tmp, s.out); // only complete parts ever get their final name
       fs.rmSync(dir, { recursive: true, force: true });
       done += n;
@@ -233,13 +236,15 @@ export async function renderProject(opts) {
     }
   } catch (e) {
     stopper?.check();
-    throw e;
+    if (!e.gpuDraw) throw e;
+    retry = true; // the GPU could not paint: once more on the CPU (finished scenes are reused)
   } finally {
     await renderer?.close().catch(() => {});
     await audio.catch(() => {});
     if (continuous) for (const s of segs) fs.rmSync(s.out, { force: true });
     work.clean();
   }
+  if (retry) { gpuDrawFailed(); console.warn('[render] GPU drawing failed, painting on the CPU from now on'); return renderProject(opts); }
   pruneParts();
   report({ stage: 'done', progress: 1, current: undefined, file: path.relative(WORKSPACE, file).split(path.sep).join('/') });
   return job;

@@ -51,15 +51,17 @@ export function detect({ fresh = false } = {}) {
         apple: { available: appleSilicon, reason: appleSilicon ? undefined : 'Chỉ dùng được trên máy Mac chip M.' },
         cpu: { available: cpu.ok, reason: why(cpu, 'Chưa cài ffmpeg có libx264.') },
       };
+      // Linux: the browser can paint the canvas on an NVIDIA GPU through OpenGL (EGL); seek2mp4 still reads the frames back to memory
+      const gpuDraw = platform === 'linux' && smi.ok && fs.existsSync('/dev/nvidiactl');
       const recommended = ['apple', 'nvidia', 'intel', 'cpu'].find((k) => options[k].available) || 'cpu';
-      return { cpu: os.cpus()[0]?.model?.trim() || process.arch, cores: os.cpus().length, memGb: Math.round(os.totalmem() / 2 ** 30), gpus, options, recommended };
+      return { cpu: os.cpus()[0]?.model?.trim() || process.arch, cores: os.cpus().length, memGb: Math.round(os.totalmem() / 2 ** 30), gpus, options, recommended, gpuDraw };
     })();
     detected.catch(() => { detected = null; });
   }
   return detected;
 }
 
-const DEFAULTS = { profile: process.env.RENDER_HARDWARE || 'auto', speed: 'balanced', workers: Number(process.env.RENDER_CONCURRENCY) || 0 };
+const DEFAULTS = { profile: process.env.RENDER_HARDWARE || 'auto', speed: 'balanced', workers: Number(process.env.RENDER_CONCURRENCY) || 0, gpuDraw: process.env.RENDER_GPU_DRAW !== '0' };
 export function getSettings() {
   let s = {};
   try { s = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { /* defaults */ }
@@ -70,6 +72,7 @@ export function saveSettings(patch) {
   if (patch.profile !== undefined) { if (patch.profile !== 'auto' && !PROFILES[patch.profile]) throw new Error('Phần cứng không hợp lệ'); s.profile = patch.profile; }
   if (patch.speed !== undefined) { if (!SPEEDS[patch.speed]) throw new Error('Mức chất lượng không hợp lệ'); s.speed = patch.speed; }
   if (patch.workers !== undefined) { const w = Number(patch.workers); if (!Number.isInteger(w) || w < 0 || w > 16) throw new Error('Số luồng phải từ 0 đến 16 (0 = tự động)'); s.workers = w; }
+  if (patch.gpuDraw !== undefined) s.gpuDraw = !!patch.gpuDraw;
   fs.mkdirSync(path.dirname(FILE), { recursive: true });
   fs.writeFileSync(FILE, JSON.stringify(s, null, 2));
   return s;
@@ -81,16 +84,31 @@ const QUALITY = { fast: { qp: 24, crf: 21 }, balanced: { qp: 21, crf: 18 }, qual
  * 8 threads), 4 workers rendered 25 % faster than 8. With GPU capture (Windows, macOS) seek2mp4 decides.
  */
 const defaultWorkers = () => (platform === 'linux' ? Math.max(1, Math.min(12, Math.floor(os.cpus().length / 2), Math.floor(os.totalmem() / 2 ** 30 / 2))) : undefined);
+let gpuDrawBroken = false;
+/** The browser's GPU process failed with GPU drawing on: paint on the CPU until the server restarts. */
+export const gpuDrawFailed = () => { gpuDrawBroken = true; };
+/**
+ * Browser switches for GPU drawing (Linux + NVIDIA). Measured on an RTX 3060 / i7-7700 over the 14 demo videos: 10–50 %
+ * less time than CPU painting, pictures within 36 dB of it. Vulkan (--use-angle=vulkan) crashed the GPU process there.
+ */
+export const GPU_DRAW_ENV = {
+  SEEK2MP4_CPU_WEBGL: 'swiftshader', // keeps seek2mp4 from adding --disable-gpu-compositing
+  SEEK2MP4_CHROMIUM_ARGS: '--use-angle=gl-egl --enable-gpu --ignore-gpu-blocklist --enable-gpu-rasterization --enable-accelerated-2d-canvas',
+};
 let vtBroken = false;
 /** seek2mp4 could not start VideoToolbox on this Mac: keep Metal drawing, encode with x264. */
 export const vtFailed = () => { vtBroken = true; };
 /** What a render should use now; falls back to the CPU (with a note) when the chosen hardware is missing. */
-export async function renderPlan({ draft = false } = {}) {
+export async function renderPlan({ draft = false, webgl = false } = {}) {
   const s = getSettings(), d = await detect();
   let profile = s.profile === 'auto' ? d.recommended : s.profile, note;
   if (!d.options[profile]?.available) { note = `${PROFILES[profile]?.label || profile} không dùng được trên máy này, đã chuyển sang CPU`; profile = 'cpu'; }
   const q = draft ? { qp: 28, crf: 27 } : QUALITY[s.speed];
-  return { profile, label: PROFILES[profile].label, encoder: profile === 'apple' && vtBroken ? 'x264' : PROFILES[profile].encoder, preset: draft ? 'fast' : s.speed, ...q, workers: s.workers || defaultWorkers(), note };
+  // 3D scenes (WebGL) came out with black materials in this mode, so projects with them keep CPU painting
+  const gpuDraw = !!d.gpuDraw && s.gpuDraw && !gpuDrawBroken && !webgl;
+  // reading frames back from the GPU is what limits this mode: 3 pages were faster than 4 or more
+  const workers = s.workers || (gpuDraw ? Math.min(3, defaultWorkers()) : defaultWorkers());
+  return { profile, label: PROFILES[profile].label + (gpuDraw ? ' · vẽ bằng GPU' : ''), encoder: profile === 'apple' && vtBroken ? 'x264' : PROFILES[profile].encoder, preset: draft ? 'fast' : s.speed, ...q, workers, gpuDraw, note };
 }
 /** All the settings dialog needs. */
 export async function status(opts) {

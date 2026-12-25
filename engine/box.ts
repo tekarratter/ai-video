@@ -391,6 +391,8 @@ export class Box extends Node {
       this.blends ||= (!!cs.mixBlendMode && cs.mixBlendMode !== 'normal') || !!(cs.backdropFilter ?? cs.WebkitBackdropFilter) || (c.blends && !c.isolated());
     }
     this.still = inner ? 0 : this.still + 1;
+    // content changed: the kept bitmap is out of date. (`sweep` alone doesn't catch it: a plate keeps `usedAt` fresh.)
+    if (inner) this.freeBitmap();
     const moved = !w || !w.shown || style > 0 || drift(m, w.m, this.r.w, this.r.h) > 0.02;
     if (!inner && !moved) { this.m = w!.m; this.s = w!.s; return false; } // paint (and keep comparing with) what is on screen
     this.was = { s, m, inh: this.inh, layout: this.layoutKey, media: this.media, shown: true };
@@ -507,6 +509,8 @@ export class Box extends Node {
 
   /** The bitmap kept for this node, made or renewed when needed; null = not worth keeping. */
   private kept(ctx: CanvasRenderingContext2D, t: DOMMatrix, filter: string): Bitmap | null {
+    // squashed to nothing (scale(0) before a pop-in): no pixels to keep, and a bitmap made now would have no usable scale
+    if (Math.abs(t.a * t.d - t.b * t.c) < 1e-6) { this.free(); return null; }
     const d = this.device, rest = !!d && sameLinear(d, t) && near(d.e, t.e) && near(d.f, t.f);
     this.device = t;
     this.usedAt = this.tree.frame;
