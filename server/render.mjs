@@ -148,7 +148,7 @@ export async function renderProject(opts) {
   const draft = quality === 'draft', signal = stopper?.signal;
 
   report({ stage: 'bundle' });
-  const [bundle, plan] = await Promise.all([getBundle(), renderPlan({ draft, webgl: usesWebgl(project) })]);
+  const [bundle, plan] = await Promise.all([getBundle(), renderPlan({ draft })]);
   stopper?.check();
   report({ hardware: plan.label, note: plan.note });
 

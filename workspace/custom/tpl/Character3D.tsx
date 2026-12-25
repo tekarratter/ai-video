@@ -38,8 +38,42 @@ const levelAt = (vs: { url: string; start: number }[], T: number) => {
 
 /* ---------------- one WebGL renderer for every character on the page ---------------- */
 let gl: THREE.WebGLRenderer | null = null;
+/**
+ * On a real GPU the scene is drawn into a multisampled target of our own and copied to the canvas. The canvas's built-in
+ * antialiasing lost its depth buffer when Chromium also composites on the GPU (Linux + NVIDIA, OpenGL): outlines covered
+ * the parts and characters came out black. Software WebGL (SwiftShader) keeps the built-in one: there it works, and a
+ * half-float target is much slower (3 s of video: 16 s → 28 s).
+ */
+let ownTarget: boolean | null = null, target: THREE.WebGLRenderTarget | null = null;
+const copyMat = new THREE.ShaderMaterial({
+  uniforms: { map: { value: null as THREE.Texture | null } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  // the target holds linear, premultiplied colour: convert the plain colour, as the materials do when drawing to the canvas
+  fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main(){ vec4 c = texture2D(map, vUv); if (c.a > 0.0) c.rgb /= c.a; c = linearToOutputTexel(c); c.rgb *= c.a; gl_FragColor = c; }',
+});
+const copyScene = new THREE.Scene(), copyCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+copyScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), copyMat));
+function hardwareGl() {
+  try {
+    const c = document.createElement('canvas').getContext('webgl2'), info = c?.getExtension('WEBGL_debug_renderer_info');
+    const name = c && info ? String(c.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    c?.getExtension('WEBGL_lose_context')?.loseContext();
+    return !!name && !/swiftshader|llvmpipe|softpipe|software/i.test(name);
+  } catch { return false; }
+}
+/** Draw `scene` on the renderer's canvas. */
+function paint(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera) {
+  if (!ownTarget) return r.render(scene, cam);
+  const s = r.getDrawingBufferSize(new THREE.Vector2());
+  target ??= new THREE.WebGLRenderTarget(s.x, s.y, { samples: 4, type: r.extensions.has('EXT_color_buffer_float') || r.extensions.has('EXT_color_buffer_half_float') ? THREE.HalfFloatType : THREE.UnsignedByteType });
+  if (target.width !== s.x || target.height !== s.y) target.setSize(s.x, s.y);
+  r.setRenderTarget(target); r.render(scene, cam); r.setRenderTarget(null);
+  copyMat.uniforms.map.value = target.texture;
+  r.render(copyScene, copyCam);
+}
 function renderer(w: number, h2: number) {
-  gl ??= new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  ownTarget ??= hardwareGl();
+  gl ??= new THREE.WebGLRenderer({ antialias: !ownTarget, alpha: true });
   gl.toneMapping = THREE.NoToneMapping;
   const s = gl.getSize(new THREE.Vector2());
   if (s.x !== w || s.y !== h2) gl.setSize(w, h2, false);
@@ -88,7 +122,7 @@ export const CharacterStage = ({ cast = [], background = 'stage', names = false,
           place: (x: number) => [((x - 0.5) * viewH * aspect) / zoom, (0.5 - (m.y ?? 0.93)) * viewH, i * 0.01],
         })));
         const r = renderer(Math.max(2, Math.round(width * k)), Math.max(2, Math.round(height * k)));
-        r.render(scene, cam);
+        paint(r, scene, cam);
         ctx.drawImage(r.domElement, 0, 0, w, h2);
       }} />
       {names ? cast.map((m) => (m.name ? (

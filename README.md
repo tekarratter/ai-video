@@ -135,14 +135,14 @@ Chọn phần cứng ở menu **▾** cạnh nút Render → **Phần cứng ren
 | `vox`, 1920×1080 | 14,6 giây | 53 giây | **11,5 giây** (vẽ bằng CPU: 14) |
 | `news-60s`, 1080×1920 | 22 giây | 29 giây | **16 giây** (vẽ bằng CPU: 21) |
 | `doodle`, 1920×1080 | 9,8 giây | chưa đo | **8,3 giây** (vẽ bằng CPU: 16) |
-| `cartoon3d` (nhân vật 3D), 1920×1080 | 19 giây | chưa đo | 33 giây |
+| `cartoon3d` (nhân vật 3D), 1920×1080 | 19 giây | chưa đo | **14 giây** (ghép hình bằng CPU: 33) |
 
 Mỗi mẫu đo một lần; tốc độ thật tùy máy và nội dung. Nhiều blur, đổ bóng hoặc video chồng lớp thì chậm hơn. 
 
-**Linux + NVIDIA:** trình duyệt vẽ canvas bằng GPU qua OpenGL (EGL). Trên máy thử, 13 video mẫu 2D nhanh hơn 10–50% so với vẽ bằng CPU, hình lệch không quá mức mắt thấy được (PSNR từ 36 dB). Giới hạn còn lại:
+**Linux + NVIDIA:** trình duyệt vẽ canvas bằng GPU qua OpenGL (EGL). Trên máy thử, 14 video mẫu nhanh hơn 10–60% so với vẽ bằng CPU, hình lệch không quá mức mắt thấy được (PSNR từ 36 dB). Giới hạn còn lại:
 
 - seek2mp4 chưa lấy được khung hình thẳng từ GPU trên Linux, nên mỗi khung vẫn chép về RAM. Vì vậy chế độ này chạy 3 trang song song (nhiều hơn thì chậm đi).
-- Video có nhân vật 3D vẫn vẽ theo cách cũ (WebGL trên GPU, ghép hình bằng CPU): ở chế độ GPU đầy đủ, vật liệu 3D bị đen.
+- Video có nhân vật 3D cũng dùng chế độ này từ bản 1.0.2 (`cartoon3d`: 33 → 14 giây).
 - Vulkan không dùng được trên máy thử: tiến trình đồ họa của trình duyệt sập.
 - Tắt bằng ô *Vẽ hình bằng GPU NVIDIA* trong hộp thoại Phần cứng render, hoặc `RENDER_GPU_DRAW=0`.
 

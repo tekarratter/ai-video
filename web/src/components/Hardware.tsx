@@ -79,7 +79,7 @@ const Body: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             {d.gpuDraw && (
               <label className="row gap small" style={{ alignItems: 'flex-start' }}>
                 <input type="checkbox" disabled={locked} checked={!!s.gpuDraw} onChange={(e) => setS({ ...s, gpuDraw: e.target.checked })} />
-                <div><b>Vẽ hình bằng GPU NVIDIA (OpenGL)</b><div className="muted">Nhanh hơn 10–50% so với vẽ bằng CPU trên máy thử. Video có nhân vật 3D vẫn vẽ theo cách cũ. Nếu GPU lỗi, app tự quay về CPU.</div></div>
+                <div><b>Vẽ hình bằng GPU NVIDIA (OpenGL)</b><div className="muted">Nhanh hơn 10–60% so với vẽ bằng CPU trên máy thử. Nếu GPU lỗi, app tự quay về CPU.</div></div>
               </label>
             )}
             <div className="muted small">Nhiều trang hơn số nhân thật của CPU thường chậm đi và tốn thêm RAM. Thay đổi áp dụng cho lần render sau; cảnh render bằng cài đặt cũ sẽ được render lại.</div>

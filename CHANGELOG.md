@@ -1,5 +1,10 @@
 # Các thay đổi
 
+## 1.0.2
+
+- **Sửa nhân vật 3D bị đen khi vẽ bằng GPU (Linux + NVIDIA).** Khử răng cưa có sẵn của canvas WebGL mất bộ đệm độ sâu khi trình duyệt cũng ghép hình bằng GPU, nên lớp viền đè lên thân nhân vật. Trên GPU thật, cảnh 3D giờ vẽ vào khung MSAA riêng rồi chép ra canvas; máy không có GPU giữ cách cũ.
+- Video có nhân vật 3D vì vậy cũng được vẽ bằng GPU: mẫu `cartoon3d` (19 giây) render trong 14 giây thay vì 33.
+
 ## 1.0.1
 
 ### Sửa lỗi

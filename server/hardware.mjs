@@ -99,13 +99,12 @@ let vtBroken = false;
 /** seek2mp4 could not start VideoToolbox on this Mac: keep Metal drawing, encode with x264. */
 export const vtFailed = () => { vtBroken = true; };
 /** What a render should use now; falls back to the CPU (with a note) when the chosen hardware is missing. */
-export async function renderPlan({ draft = false, webgl = false } = {}) {
+export async function renderPlan({ draft = false } = {}) {
   const s = getSettings(), d = await detect();
   let profile = s.profile === 'auto' ? d.recommended : s.profile, note;
   if (!d.options[profile]?.available) { note = `${PROFILES[profile]?.label || profile} không dùng được trên máy này, đã chuyển sang CPU`; profile = 'cpu'; }
   const q = draft ? { qp: 28, crf: 27 } : QUALITY[s.speed];
-  // 3D scenes (WebGL) came out with black materials in this mode, so projects with them keep CPU painting
-  const gpuDraw = !!d.gpuDraw && s.gpuDraw && !gpuDrawBroken && !webgl;
+  const gpuDraw = !!d.gpuDraw && s.gpuDraw && !gpuDrawBroken;
   // reading frames back from the GPU is what limits this mode: 3 pages were faster than 4 or more
   const workers = s.workers || (gpuDraw ? Math.min(3, defaultWorkers()) : defaultWorkers());
   return { profile, label: PROFILES[profile].label + (gpuDraw ? ' · vẽ bằng GPU' : ''), encoder: profile === 'apple' && vtBroken ? 'x264' : PROFILES[profile].encoder, preset: draft ? 'fast' : s.speed, ...q, workers, gpuDraw, note };
