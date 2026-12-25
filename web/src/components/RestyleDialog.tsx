@@ -4,7 +4,7 @@ import { api } from './Account';
 import { Icon } from './Icon';
 import { askClaude } from './ChatPanel';
 import { StyleLicense } from './StyleLicense';
-import { fold, useStyles } from './TemplatesPage';
+import { STYLE_SOURCES, fold, useStyles, type StyleSource } from './TemplatesPage';
 import { STYLE_CATEGORIES, styleName, type FilmStyle } from '../templates';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -34,6 +34,7 @@ const RestyleBody: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const lib = useStyles();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('all');
+  const [src, setSrc] = useState<StyleSource>('own');
   const [sel, setSel] = useState<FilmStyle | null>(null);
   const [keep, setKeep] = useState<Keep>('visual');
   const [backup, setBackup] = useState(true);
@@ -42,9 +43,11 @@ const RestyleBody: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const [err, setErr] = useState('');
 
   const ql = fold(q.trim());
-  const list = useMemo(() => lib.styles.filter((s) => (cat === 'all' || s.category === cat)
-    && (!ql || fold(`${styleName(s)} ${s.en} ${s.slug} ${s.uses.join(' ')} ${(s.vi?.uses || []).join(' ')} ${s.vi?.line || ''}`).includes(ql))), [lib.styles, cat, ql]);
-  const cats = Object.entries(STYLE_CATEGORIES).filter(([k]) => lib.styles.some((s) => s.category === k));
+  const shown = useMemo(() => lib.styles.filter((s) => (s.source || 'lemo') === src), [lib.styles, src]);
+  const needLemo = src === 'lemo' && !lib.lemo;
+  const list = useMemo(() => shown.filter((s) => (cat === 'all' || s.category === cat)
+    && (!ql || fold(`${styleName(s)} ${s.en} ${s.slug} ${s.uses.join(' ')} ${(s.vi?.uses || []).join(' ')} ${s.vi?.line || ''}`).includes(ql))), [shown, cat, ql]);
+  const cats = Object.entries(STYLE_CATEGORIES).filter(([k]) => shown.some((s) => s.category === k));
 
   const clips = project ? project.tracks.reduce((n: number, t: any) => n + t.clips.length, 0) : 0;
 
@@ -59,7 +62,9 @@ const RestyleBody: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         if (r?.projects) useStore.setState({ projects: r.projects });
       }
       const lines = [
-        `Dựng lại dự án đang mở "${project.name}" theo phong cách phim "${sel.en}" (${styleName(sel)}) của thư viện Lemo-Opuscar — làm theo mục "Dựng lại theo phong cách (restyle)" trong CLAUDE.md. Đọc lemo-opuscar/styles/${sel.slug}/STYLE.md và xem poster.jpg trước khi sửa.`,
+        sel.source === 'own'
+          ? `Dựng lại dự án đang mở "${project.name}" theo phong cách phim "${styleName(sel)}" (${sel.slug}) trong bộ phong cách của Studio — làm theo mục "Dựng lại theo phong cách (restyle)" trong CLAUDE.md. Chạy \`vedit style ${sel.slug}\` và xem custom/styles/posters/${sel.slug}.jpg trước khi sửa.`
+          : `Dựng lại dự án đang mở "${project.name}" theo phong cách phim "${sel.en}" (${styleName(sel)}) của thư viện Lemo-Opuscar — làm theo mục "Dựng lại theo phong cách (restyle)" trong CLAUDE.md. Đọc lemo-opuscar/styles/${sel.slug}/STYLE.md và xem poster.jpg trước khi sửa.`,
         keep === 'visual'
           ? '- Mức độ: chỉ đổi hình ảnh — giữ nguyên lời thoại, các clip giọng đọc, phụ đề và thời lượng từng cảnh; thay hình, chữ trên màn hình, chuyển cảnh, màu, overlay cho đúng phong cách.'
           : '- Mức độ: dựng lại toàn bộ — giữ nội dung và ý chính của dự án; được viết lại lời, đổi nhịp dựng, giọng đọc, nhạc theo phong cách.',
@@ -87,18 +92,20 @@ const RestyleBody: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         <div className="restyle-body">
           <div className="restyle-pick">
             <div className="row gap">
-              <input className="search" style={{ flex: 1, margin: 0 }} placeholder="Tìm phong cách: neon, thủy mặc, bản đồ, pixel…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+              <input className="search" style={{ flex: 1, margin: 0 }} placeholder="Tìm phong cách: neon, bảng phấn, bản đồ, pixel…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
               <button className="btn small" disabled={lib.syncing} onClick={lib.sync} title="Tải / cập nhật thư viện phong cách"><Icon name="refresh" /></button>
             </div>
             <div className="chip-row">
-              <button className={`chip ${cat === 'all' ? 'active' : ''}`} onClick={() => setCat('all')}>Tất cả · {lib.styles.length}</button>
+              {STYLE_SOURCES.map(([k, l]) => <button key={k} className={`chip ${src === k ? 'active' : ''}`} onClick={() => { setSrc(k); setCat('all'); setSel(null); }}>{l}</button>)}
+              <span className="chip-sep" />
+              <button className={`chip ${cat === 'all' ? 'active' : ''}`} onClick={() => setCat('all')}>Tất cả · {shown.length}</button>
               {cats.map(([k, [l, ic]]) => <button key={k} className={`chip ${cat === k ? 'active' : ''}`} onClick={() => setCat(k)}>{ic} {l}</button>)}
             </div>
-            {!lib.ready && (
+            {needLemo && (
               <div className="tpl-empty">
-                {lib.syncing ? <><span className="spinner" /> Đang tải thư viện phong cách lần đầu…</>
+                {lib.syncing ? <><span className="spinner" /> Đang tải Lemo-Opuscar lần đầu…</>
                   : lib.error ? <><span className="error">{lib.error}</span> <button className="btn small" onClick={lib.sync}>Thử lại</button></>
-                    : <button className="btn primary" onClick={lib.sync}>Tải thư viện phong cách</button>}
+                    : <button className="btn primary" onClick={lib.sync}>Tải thư viện Lemo-Opuscar</button>}
               </div>
             )}
             <div className="restyle-grid">
@@ -113,7 +120,7 @@ const RestyleBody: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                   <span className="muted">{s.en}</span>
                 </button>
               ))}
-              {lib.ready && !list.length && <div className="muted">Không có phong cách phù hợp.</div>}
+              {!needLemo && !list.length && <div className="muted">Không có phong cách phù hợp.</div>}
             </div>
           </div>
 
@@ -126,7 +133,7 @@ const RestyleBody: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                 <div><b>{styleName(sel)}</b> <span className="muted small">· {sel.en}</span></div>
                 <div className="muted small">{sel.vi?.line || sel.line}</div>
                 <div className="char-chips">{(sel.vi?.uses || sel.uses).map((u) => <span key={u} className="char-chip">{u}</span>)}</div>
-                <StyleLicense name={sel.en} onAsk={onClose} />
+                <StyleLicense style={sel} onAsk={onClose} />
                 {sel.imageGen && <div className="small warn-box">✦ Cần công cụ tạo ảnh AI (Codex CLI…). Không có thì Claude sẽ báo lại.</div>}
               </>
             ) : <div className="restyle-empty muted">← Chọn một phong cách để xem phim mẫu</div>}

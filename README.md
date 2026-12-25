@@ -88,15 +88,20 @@ git clone https://github.com/tekarratter/ai-video.git && cd ai-video && docker c
 - **Video giới thiệu sản phẩm** (template): style banner bài viết của shop công nghệ (ảnh sản phẩm tràn khung, lớp màu thương hiệu,
   logo, nhãn, tiêu đề đậm 2 dòng), gồm các cảnh intro, thông số, giá + hotline. `vedit thumbnail` xuất ảnh thumbnail cùng style.
 - **Trang chọn template** (trang chủ → *Chọn template*, hoặc link `/#templates`): 3 tab — template dựng sẵn (lọc theo nhóm,
-  khung hình), **phong cách phim** và mẫu của tôi (clone từ video). Tab *Phong cách phim* là ~100 phong cách của
-  [Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) (tin tức phụ đề lớn, thủy mặc, neon, bản vẽ kỹ thuật, pixel RPG…):
-  xem poster + phim mẫu, điền câu chuyện của bạn → Claude đọc `STYLE.md` của phong cách đó và dựng phim bằng component
-  Motion Canvas. Server tự tải thư viện lần đầu (git sparse checkout ~70 MB vào `workspace/lemo-opuscar/`, nút *Cập nhật* để kéo
-  bản mới; `vedit styles [từ khoá]` để tra trong chat). Bản mô tả phong cách thuộc Lemo-Opuscar, giấy phép CC BY-NC 4.0: **không dùng cho mục đích thương mại**. App nhắc điều này mỗi khi chọn phong cách:
+  khung hình), **phong cách phim** và mẫu của tôi (clone từ video). Tab *Phong cách phim* có hai nguồn:
+  - **Bộ của Studio** (mặc định, 40 phong cách trong 8 nhóm: bản tin tối, bảng phấn, áp phích lưới, giấy cắt dán, đêm neon,
+    trailer…). Bộ này được viết riêng cho app, nằm trong repo (`workspace/custom/styles/`) theo Apache-2.0: **dùng thương mại
+    được**, không cần ghi công. Mỗi phong cách có bảng màu, chữ, bố cục, chuyển động, nhịp dựng, âm thanh; component
+    `StyleScene` dựng sẵn cảnh tiêu đề, danh sách, con số, trích dẫn. `vedit styles [từ khoá]` để tra, `vedit style <slug>` để
+    xem đầy đủ, `node tools/style-posters.mjs` để vẽ lại ảnh xem trước.
+  - **[Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar)** (tuỳ chọn, ~100 phong cách, tải thêm bằng nút *Tải thư viện*
+    vào `workspace/lemo-opuscar/`, không nằm trong repo). Theo LICENSE của họ, video bạn làm ra là của bạn, kể cả video thương
+    mại; riêng bản mô tả `STYLE.md` là CC BY-NC 4.0 nên không được bán, chia sẻ rộng rãi hay đưa vào sản phẩm, dịch vụ thương
+    mại nếu chưa xin phép.
 
-  ![Thông báo giấy phép khi chọn phong cách](docs/images/license.jpg)
+  App hiện thông báo giấy phép mỗi khi chọn một phong cách, kèm giải thích và nút hỏi AI:
 
-  <sub>Ảnh poster trong hình: Lemo-Opuscar, CC BY 4.0.</sub>
+  ![Bộ phong cách của Studio](docs/images/styles.jpg)
 
 - **Dựng lại theo phong cách** (nút tím cạnh Render trong dự án đang mở): chọn một trong ~100 phong cách → Claude dựng lại dự án
   hiện tại theo phong cách đó. Hai mức: *chỉ đổi hình ảnh* (giữ lời, giọng, thời lượng) hoặc *dựng lại toàn bộ*; mặc định nhân
@@ -155,4 +160,4 @@ Node.js ≥ 22.12, `ffmpeg`, `tmux`, `claude` (Claude Code CLI), Python 3 + `fas
 ## Giấy phép
 
 Mã nguồn: [Apache-2.0](LICENSE). Motion Canvas theo MIT, seek2mp4 theo Apache-2.0; cả hai dùng được cho công ty mọi quy mô, không mất phí.
-Font, nhạc, ảnh demo và thư viện phong cách có giấy phép riêng, trong đó phong cách Lemo-Opuscar **không** cho dùng thương mại: xem [THIRD_PARTY.md](THIRD_PARTY.md).
+Bộ phong cách của Studio thuộc repo này (Apache-2.0, dùng thương mại được). Font, nhạc, ảnh demo và thư viện Lemo-Opuscar (tuỳ chọn) có giấy phép riêng: xem [THIRD_PARTY.md](THIRD_PARTY.md).

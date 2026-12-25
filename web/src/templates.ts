@@ -26,19 +26,29 @@ export type Template = {
   dialog?: 'article' | 'dub' | 'document';
   /** user template made from a reference video ("Clone video mẫu"): workspace/templates/<id>/ */
   user?: UserTemplate;
-  /** film style from the Lemo-Opuscar library: workspace/lemo-opuscar/styles/<slug>/STYLE.md */
+  /** film style: the studio's own (workspace/custom/styles/catalog.json) or Lemo-Opuscar (workspace/lemo-opuscar/styles/<slug>/STYLE.md) */
   style?: FilmStyle;
 };
 
-/** One style of the Lemo-Opuscar library (GET /api/styles), with the Vietnamese texts merged in. */
+/** One film style (GET /api/styles), with the Vietnamese texts merged in. `source`: the studio's own library or Lemo-Opuscar. */
 export type FilmStyle = {
   slug: string; num: string; en: string; cn: string; category: string; film: string; line: string; uses: string[]; dur: number;
-  imageGen: boolean; poster: string; video: string; page: string;
+  imageGen: boolean; poster: string; video: string; page: string; source?: 'own' | 'lemo';
   vi?: { name: string; line: string; uses: string[] };
 };
 
 /** Gallery categories of the library (style.json category_en) → Vietnamese label + icon. */
 export const STYLE_CATEGORIES: Record<string, [string, string]> = {
+  // the studio's own library (catalog.json `cat`)
+  news: ['Tin tức & Tư liệu', '📰'],
+  brand: ['Thương hiệu & Sản phẩm', '🏷️'],
+  paper: ['Giấy & Thủ công', '✂️'],
+  print: ['In ấn & Áp phích', '🖨️'],
+  type: ['Hình học & Chữ', '🔤'],
+  board: ['Bảng & Sơ đồ', '📐'],
+  screen: ['Màn hình & Retro số', '🖥️'],
+  cinema: ['Điện ảnh & Ánh sáng', '🎬'],
+  // Lemo-Opuscar (style.json category_en)
   'Edit & Documentary': ['Dựng & Tư liệu', '🎞️'],
   'Painting & Illustration': ['Hội hoạ & Minh hoạ', '🖌️'],
   'Sketch & Board': ['Phác thảo & Bảng', '✏️'],
@@ -61,7 +71,8 @@ export const styleName = (s: FilmStyle) => s.vi?.name || s.en;
 /** A library style shown and used like the built-in templates (form → brief for Claude). */
 export const fromStyle = (s: FilmStyle): Template => ({
   id: `style-${s.slug}`, cat: s.category, name: styleName(s), desc: s.vi?.line || s.line, icon: STYLE_CATEGORIES[s.category]?.[1] || '🎞️', style: s,
-  preview: { component: '' }, sizes: ['1920x1080', '1080x1920', '1080x1080'], voice: true, recipe: 'Phong cách phim (Lemo-Opuscar)',
+  preview: s.source === 'own' ? { component: 'StyleScene', frame: 80, props: { style: s.slug, kind: 'title', kicker: STYLE_CATEGORIES[s.category]?.[0], title: styleName(s), sub: s.line, image: 'demo' } } : { component: '' },
+  sizes: ['1920x1080', '1080x1920', '1080x1080'], voice: true, recipe: s.source === 'own' ? 'Phong cách phim (bộ của Studio)' : 'Phong cách phim (Lemo-Opuscar)',
   length: [['short', 'Ngắn ~30–45 giây'], ['medium', 'Vừa ~60–90 giây'], ['long', 'Dài ~2–3 phút']],
   fields: [
     { k: 'source', type: 'source', label: 'Câu chuyện / nội dung', modes: ['topic', 'text', 'link'] },

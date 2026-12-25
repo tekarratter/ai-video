@@ -37,6 +37,7 @@ import { VHS } from './VHS';
 import { FilmLeader } from './FilmLeader';
 import { RetroTitle } from './RetroTitle';
 import { MemorialTitle } from './MemorialTitle';
+import { StyleScene } from './styles/StyleScene';
 
 export const components: Record<string, Component> = {
   ...templateComponents,
@@ -72,12 +73,14 @@ export const components: Record<string, Component> = {
   FilmLeader,
   RetroTitle,
   MemorialTitle,
+  StyleScene,
 };
 
 /** Default props shown in the editor's "Motion" library (optional). */
 export const componentDefaults: Record<string, Record<string, unknown>> = {
   ...templateDefaults,
   TitleCard: { title: 'Tiêu đề', subtitle: 'Phụ đề' },
+  StyleScene: { style: 'ban-tin-toi', kind: 'title', kicker: 'Chuyên mục', title: 'Tiêu đề theo *phong cách*', sub: 'Đổi `style` để thử phong cách khác', image: 'demo' },
   LowerThird: { name: 'Nguyễn Văn A', role: 'Kiến trúc sư', accent: '#f59e0b' },
   KineticText: { text: 'Biến *ý tưởng* thành video', fontSize: 120 },
   StatCounter: { value: 250, suffix: ' m²', label: 'Diện tích sàn' },

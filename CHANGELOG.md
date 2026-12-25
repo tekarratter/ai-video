@@ -1,5 +1,12 @@
 # Các thay đổi
 
+## 1.1.0
+
+- **Bộ phong cách phim của Studio:** 40 phong cách trong 8 nhóm, viết riêng cho app và nằm trong repo theo Apache-2.0, dùng thương mại được. Gồm `workspace/custom/styles/catalog.json` (bảng màu, chữ, bố cục, chuyển động, nhịp dựng, âm thanh, điều cần tránh), component `StyleScene` (cảnh tiêu đề, danh sách, con số, trích dẫn theo từng phong cách) và ảnh xem trước do app tự vẽ (`tools/style-posters.mjs`).
+- Tab *Phong cách phim* và hộp thoại *Dựng lại theo phong cách* mặc định dùng bộ này; Lemo-Opuscar thành nguồn tuỳ chọn, chỉ tải khi bấm *Tải thư viện* (trước đây server tự tải lần đầu).
+- **Sửa thông báo giấy phép Lemo-Opuscar.** Bản 1.0 ghi "chỉ dùng phi thương mại" là chặt hơn giấy phép thật: LICENSE của họ cho phép làm phim thương mại; phần bị hạn chế là bán, chia sẻ hoặc đưa bản mô tả `STYLE.md` vào sản phẩm, dịch vụ thương mại.
+- `vedit style <slug>` in bản mô tả đầy đủ của một phong cách; `vedit styles` liệt kê cả hai nguồn (`--own` chỉ bộ của Studio).
+
 ## 1.0.2
 
 - **Sửa nhân vật 3D bị đen khi vẽ bằng GPU (Linux + NVIDIA).** Khử răng cưa có sẵn của canvas WebGL mất bộ đệm độ sâu khi trình duyệt cũng ghép hình bằng GPU, nên lớp viền đè lên thân nhân vật. Trên GPU thật, cảnh 3D giờ vẽ vào khung MSAA riêng rồi chép ra canvas; máy không có GPU giữ cách cũ.

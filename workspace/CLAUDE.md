@@ -18,7 +18,8 @@ Reply in the user's language (usually Vietnamese). Keep replies short; the user 
 | `media/` | Imported media. Never delete files here unless asked. |
 | `custom/*.tsx` | Motion Canvas components for motion graphics. Register them in `custom/index.tsx`. |
 | `exports/` | Rendered MP4s. |
-| `lemo-opuscar/` | Film-style library (Lemo-Opuscar, downloaded by the server): `styles/<slug>/STYLE.md`, `poster.jpg`, `DEMO.md`; `DIRECTOR.md`. Read-only. See "Template: Phong cách phim (Lemo-Opuscar)". |
+| `custom/styles/` | The studio's own film styles (Apache-2.0, commercial use OK): `catalog.json`, `posters/<slug>.jpg`, the `StyleScene` component. See "Template: Phong cách phim (bộ của Studio)". |
+| `lemo-opuscar/` | Optional outside style library (Lemo-Opuscar, only there if the user downloaded it): `styles/<slug>/STYLE.md`, `poster.jpg`, `DEMO.md`; `DIRECTOR.md`; `LICENSE`. Read-only. See "Template: Phong cách phim (Lemo-Opuscar)". |
 | `templates/<id>/` | User templates cloned from reference videos: `ANALYSIS.md`, `TIMELINE.md`, `TEMPLATE.md`, `reference/sheet-*.jpg`. See "Template: Mẫu tự tạo (clone video)". |
 | `.cache/` | Thumbnails, transcripts (`.cache/transcripts/<assetId>.json`), frames. |
 
@@ -48,8 +49,9 @@ Run `node ../tools/vedit.mjs help` for all options. Most used:
   order); `--sheet` page thumbnails to Read, `--pages` page images as assets. See "Video từ tài liệu".
 - `thumbnail [--clip id] [--props '{…}'] [--size 1280x720]` — export a thumbnail image (default: the `ProductIntro` on the
   timeline drawn as a static `ProductThumbnail`) to `exports/thumbnail.jpg`.
-- `styles [words] [--sync]` — film-style library: list/search the ~100 styles (slug, English and Vietnamese name, category);
-  downloads it the first time. Use it when the user names a style in chat ("phong cách neon", "kiểu tranh thủy mặc").
+- `styles [words] [--own] [--sync]` — list/search film styles: `own` = the studio's library (default choice), `lemo` = Lemo-Opuscar
+  (if downloaded; `--sync` downloads/updates it — only when the user asks). Use it when the user names a style in chat
+  ("phong cách neon", "kiểu bảng phấn"). `style <slug>` prints an own style's full spec.
 - `validate` — check project.json after hand edits.
 - `youtube <exports/x.mp4> --title "…" [--description "…"] [--tags a,b] [--privacy private|unlisted|public] [--shorts]` —
   publish to the user's YouTube channel. **Only when the user explicitly asks to upload**, confirm title/privacy first,
@@ -309,6 +311,23 @@ The user uploaded a video they want to imitate ("Clone video mẫu"); the app an
    cue — nothing from the sample may remain. Otherwise build on the empty project the UI created.
 6. `vedit subtitles` after the voice is final, `vedit validate`, 2–3 `vedit still` checks. Don't render.
 
+### Template: Phong cách phim (bộ của Studio)
+The user picked a style of the studio's own library ("Phong cách phim" → "Bộ của Studio") or named one in chat (`vedit styles
+<words> --own`; show the 2–3 closest and ask if unclear). These styles were written for this app (Apache-2.0): the film may be
+commercial, no credit needed. **Never open `lemo-opuscar/` for an own style** — the two libraries stay independent.
+1. `vedit style <slug>` and Read `custom/styles/posters/<slug>.jpg`. The spec holds the invariants: mood, palette (exact hex),
+   fonts, layout, motion, cut rhythm, transitions, media treatment, sound, fitting components, what to avoid. Keep all of them.
+2. Script as in "Video templates" (the user's language, faithful to the source). Plan the shot list in the style's rhythm:
+   scene lengths from "Nhịp dựng", only the listed transitions, one idea per scene.
+3. Shots: `StyleScene` `{style, kind:'title'|'points'|'number'|'quote', kicker, title (*highlight*), sub, image, items[], value}`
+   is the style's base look — use it for titles, lists, big numbers and quotes. Mix in the components the spec lists (give them
+   the style's colours and fonts through their props) and the user's photos/video with the spec's CSS `filter` as the clip look
+   or inside `StyleScene` (`image`). When a shot needs more (the motion the spec describes: drawn lines, stamps, typing, map
+   routes…), write it as a component in `custom/styles/<slug>/` with the palette and fonts from `catalog.json`, as in
+   "Writing a component". Don't use the same layout more than twice in a row.
+4. Voice, music and subtitles as in "Video templates"; pick music with `vedit music search` from the spec's "Âm thanh".
+5. `vedit validate`, then 3–4 `vedit still` frames compared with the poster; fix what drifts from the spec. Don't render.
+
 ### Template: Phong cách phim (Lemo-Opuscar)
 The user picked a film style from the library page ("Phong cách phim") — or named one in chat (`vedit styles <words>` finds the
 slug; show the 2–3 closest and ask if unclear). The style is fixed, **the story is the user's**.
@@ -334,13 +353,16 @@ slug; show the 2–3 closest and ask if unclear). The style is fixed, **the stor
 6. Styles marked ✦ (`vedit styles` shows it) draw with an image generator: if none is available on this machine, stop and tell
    the user before building. Never use the library's demo pictures, posters or footage in the user's film.
 7. `vedit subtitles` (if asked), `vedit validate`, then 3–4 `vedit still` frames compared side by side with `poster.jpg`; fix
-   what drifts from STYLE.md. Don't render. The film is the user's: no LemoLab credit or watermark (the STYLE.md texts are
-   CC BY-NC 4.0 — mention it if the user says the video is for commercial use).
+   what drifts from STYLE.md. Don't render. The film is the user's, commercial films included: no LemoLab credit or watermark
+   (their LICENSE, "FILMS YOU MAKE"). The STYLE.md texts themselves are CC BY-NC 4.0: don't copy them into `custom/`, the
+   project or anything that is shared or sold; if the user wants no such condition, offer the closest own style instead.
 
 ### Dựng lại theo phong cách (restyle)
 The user pressed "Dựng lại theo phong cách" in the editor: rebuild the **open, existing** project in a library style. The brief
 names the style (slug) and the level; if it says a copy "(bản sao)" was made, edit the open project directly.
-1. `vedit info`, read `project.json`; Read `lemo-opuscar/styles/<slug>/STYLE.md` and `poster.jpg`; `vedit still` 3–4 frames of
+1. `vedit info`, read `project.json`; the style: own → `vedit style <slug>` + `custom/styles/posters/<slug>.jpg` (and build with
+   `StyleScene` as in "Template: Phong cách phim (bộ của Studio)"), Lemo-Opuscar → Read `lemo-opuscar/styles/<slug>/STYLE.md` and
+   `poster.jpg` (below, "STYLE.md" means whichever spec applies); `vedit still` 3–4 frames of
    the current cut so you know what you are replacing. List the scenes (start, end, what is said, what is shown).
 2. **Chỉ đổi hình ảnh** (level `visual`): voice clips, subtitles, music and every scene's start/end stay exactly as they are. Replace
    what is seen: image/video/component clips on the main track become the style's shots (`custom/styles/<slug>/` components,

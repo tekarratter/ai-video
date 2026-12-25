@@ -28,14 +28,18 @@ Xem đủ danh sách: `npm ls --all`, file giấy phép nằm trong từng thư 
 Tải từ Google Fonts: Be Vietnam Pro, Inter, Montserrat, Playfair Display, Patrick Hand, Itim, Noto Serif, Anton, Arimo, Tinos, Cousine.
 Tất cả theo SIL Open Font License 1.1. Dùng trong video thương mại được.
 
-## Phong cách phim Lemo-Opuscar: **không dùng thương mại**
+## Phong cách phim
 
-[Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) không nằm trong repo này; app tải về khi mở thư viện phong cách. Giấy phép của họ:
+**Bộ của Studio** (`workspace/custom/styles/`: `catalog.json`, `StyleScene.tsx`, `posters/`) là một phần của repo này, giấy phép Apache-2.0. Nội dung được viết riêng cho app, không sao chép hay chuyển thể từ tài liệu của Lemo-Opuscar; ảnh xem trước do chính app vẽ. Dùng trong video thương mại được, không cần ghi công.
 
-- File mô tả phong cách (`STYLE.md`, `DIRECTOR.md`…): **CC BY-NC 4.0**, chỉ dùng phi thương mại và phải ghi công.
-- Ảnh poster: CC BY 4.0. Mã nguồn: MIT.  `docs/images/license.jpg` có hiện một số poster này.
+**[Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar)** (tuỳ chọn) không nằm trong repo này; app chỉ tải về máy khi người dùng bấm *Tải thư viện*. Theo file LICENSE của họ:
 
-Công ty muốn dùng cho video kinh doanh nên xin phép tác giả, hoặc dùng các template dựng sẵn của app. App hiện thông báo này mỗi khi chọn một phong cách.
+- Video làm theo thư viện là của người làm, kể cả video thương mại, không cần ghi công ("Films you make").
+- File mô tả phong cách (`STYLE.md`, `DIRECTOR.md`…): **CC BY-NC 4.0**, kèm quyền bổ sung cho bạn và những người cùng làm phim (nhân viên, nhà thầu, khách hàng) được đọc, làm theo, sao chép, chỉnh sửa để làm phim của mình.
+- Cần xin phép tác giả khi bán các file này, chia sẻ ra ngoài nhóm làm phim, hoặc đưa chúng (nguyên bản, một phần hay bản đã sửa) vào sản phẩm hay dịch vụ nhằm lợi ích thương mại. Vì vậy đừng đóng gói `workspace/lemo-opuscar/` vào bản phân phối của app.
+- Ảnh poster và phim mẫu: CC BY 4.0 (ghi công khi dùng lại). Mã nguồn: MIT.
+
+Đây là tóm tắt để tham khảo, không phải tư vấn pháp lý; văn bản có hiệu lực là file LICENSE của thư viện đó.
 
 ## Ảnh, video, nhạc trong demo
 

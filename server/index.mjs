@@ -507,9 +507,8 @@ app.get('/api/reference/:id', (req, res) => {
     res.json({ ...reference.readAnalysis(req.params.id), template: fs.existsSync(tf) ? JSON.parse(fs.readFileSync(tf, 'utf8')) : null });
   } catch (e) { res.status(e.status || 400).json({ error: e.message }); }
 });
-// Film-style library (Lemo-Opuscar): the catalogue for the template page; downloaded on first request.
+// Film styles: the studio's own library (always there) + Lemo-Opuscar once the user has downloaded it (POST …/sync).
 app.get('/api/styles', (req, res) => {
-  if (!styles.ready() && !styles.status().syncing && !styles.status().error) styles.sync().then(() => broadcast({ type: 'styles-changed' })).catch(() => broadcast({ type: 'styles-changed' }));
   res.json({ ...styles.status(), styles: styles.list() });
 });
 app.post('/api/styles/sync', async (req, res) => {

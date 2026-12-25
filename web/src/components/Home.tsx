@@ -295,7 +295,9 @@ export const TemplateDialog: React.FC<{ t: Template; demo?: DemoInfo; onClose: (
       }
       const st = t.style;
       const lines = [st
-        ? `Tạo video theo phong cách phim "${st.en}" (${t.name}) của thư viện Lemo-Opuscar — làm theo mục "## Template: ${t.recipe}" trong CLAUDE.md. Đọc lemo-opuscar/styles/${st.slug}/STYLE.md (bất biến của phong cách: hình, màu, chữ, chuyển động, âm thanh, lỗi cần tránh) trước khi làm; câu chuyện, cấu trúc và cảnh là của bạn dựng theo nội dung dưới đây.${st.imageGen ? ' Phong cách này cần công cụ tạo ảnh — nếu máy không có, báo tôi trước khi làm.' : ''}`
+        ? st.source === 'own'
+          ? `Tạo video theo phong cách phim "${t.name}" (${st.slug}) trong bộ phong cách của Studio — làm theo mục "## Template: ${t.recipe}" trong CLAUDE.md. Chạy \`vedit style ${st.slug}\` (bất biến của phong cách: màu, chữ, bố cục, chuyển động, nhịp dựng, âm thanh, điều cần tránh) và xem custom/styles/posters/${st.slug}.jpg trước khi làm; câu chuyện, cấu trúc và cảnh là của bạn dựng theo nội dung dưới đây.`
+          : `Tạo video theo phong cách phim "${st.en}" (${t.name}) của thư viện Lemo-Opuscar — làm theo mục "## Template: ${t.recipe}" trong CLAUDE.md. Đọc lemo-opuscar/styles/${st.slug}/STYLE.md (bất biến của phong cách: hình, màu, chữ, chuyển động, âm thanh, lỗi cần tránh) trước khi làm; câu chuyện, cấu trúc và cảnh là của bạn dựng theo nội dung dưới đây.${st.imageGen ? ' Phong cách này cần công cụ tạo ảnh — nếu máy không có, báo tôi trước khi làm.' : ''}`
         : t.user
         ? `Tạo video theo template tự tạo "${t.name}" — làm theo mục "Template: Mẫu tự tạo (clone video)" trong CLAUDE.md: đọc templates/${t.id}/TEMPLATE.md (công thức: luồng, nhịp cắt, màu), ANALYSIS.md và xem các ảnh templates/${t.id}/reference/sheet-*.jpg trước khi làm. Giữ cấu trúc, thay toàn bộ nội dung.`
         : `Tạo video theo template "${t.name}" — làm theo mục "## Template: ${t.recipe}" trong CLAUDE.md (đọc lại mục đó và "Video templates" trước khi làm).`];
@@ -330,7 +332,7 @@ export const TemplateDialog: React.FC<{ t: Template; demo?: DemoInfo; onClose: (
         </div>
         <div className="tpl-modal-body">
           <div className="tpl-modal-side">
-            <div className="tpl-modal-preview">{t.style ? (t.style.video ? <video className="demo-video" src={t.style.video} poster={t.style.poster} controls autoPlay playsInline preload="auto" /> : <img className="tpl-poster" src={t.style.poster} alt="" />) : t.user ? <img className="tpl-poster" src={t.user.poster} alt="" /> : demo?.video ? <DemoVideo id={t.id} info={demo} play controls /> : <TemplatePreview t={{ ...t, sizes: [size] }} play />}</div>
+            <div className="tpl-modal-preview">{t.style && t.style.source !== 'own' ? (t.style.video ? <video className="demo-video" src={t.style.video} poster={t.style.poster} controls autoPlay playsInline preload="auto" /> : <img className="tpl-poster" src={t.style.poster} alt="" />) : t.user ? <img className="tpl-poster" src={t.user.poster} alt="" /> : demo?.video ? <DemoVideo id={t.id} info={demo} play controls /> : <TemplatePreview t={{ ...t, sizes: [size] }} play />}</div>
             {t.user && (
               <>
                 <div className="tpl-flow">{t.user.flow.map((b) => <span key={b.i} title={b.sample} style={{ flex: Math.max(0.04, b.share) }} className={`r-${b.role}`}>{b.label}</span>)}</div>
@@ -353,8 +355,8 @@ export const TemplateDialog: React.FC<{ t: Template; demo?: DemoInfo; onClose: (
                 {t.style.film && <div className="muted small">Phim mẫu: <i>{t.style.film}</i>{t.style.dur ? ` · ${Math.round(t.style.dur)}s` : ''}</div>}
                 {!!(t.style.vi?.uses || t.style.uses).length && <div className="char-chips">{(t.style.vi?.uses || t.style.uses).map((u) => <span key={u} className="char-chip">{u}</span>)}</div>}
                 {t.style.imageGen && <div className="small warn-box">✦ Phong cách này vẽ hình bằng công cụ tạo ảnh AI (Codex CLI hoặc tương tự). Không có thì Claude không làm được.</div>}
-                <a className="link-btn" href={t.style.page} target="_blank" rel="noreferrer">Xem trang phong cách (Lemo-Opuscar) ↗</a>
-                <StyleLicense name={t.style.en} onAsk={() => { onClose(); showEditor(); }} />
+                {t.style.page && <a className="link-btn" href={t.style.page} target="_blank" rel="noreferrer">Xem trang phong cách (Lemo-Opuscar) ↗</a>}
+                <StyleLicense style={t.style} onAsk={() => { onClose(); showEditor(); }} />
               </>
             )}
             {demo && !t.user && (
