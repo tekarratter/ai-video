@@ -47,5 +47,11 @@ Công ty muốn dùng cho video kinh doanh nên xin phép tác giả, hoặc dù
 
 ## Mô hình AI và dịch vụ (cài riêng, không nằm trong repo)
 
+Giọng đọc (`scripts/install-tts.sh`), theo trang của từng dự án ngày 25/12/2026:
+
+- VieNeu-TTS v3 Turbo (tiếng Việt): Apache-2.0. Tác giả cho phép dùng các giọng có sẵn trong video thương mại. Nhân bản giọng người khác phải được họ đồng ý.
+- MOSS-Audio-Tokenizer-Nano (VieNeu dùng kèm): Apache-2.0.
+- Kokoro-82M (tiếng Anh): Apache-2.0. Gói Python đi kèm có `phonemizer` (GPL-3.0-or-later): chạy nội bộ bình thường; nếu phân phối lại bản đã cài sẵn (ví dụ Docker image có TTS) thì phải tuân theo GPL.
+
 VieNeu-TTS, Kokoro, faster-whisper, yt-dlp và Claude Code có giấy phép và điều khoản riêng. Kiểm tra trang của từng dự án,
 nhất là giấy phép của **mô hình giọng đọc**, trước khi dùng cho video thương mại.
