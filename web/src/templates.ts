@@ -48,6 +48,7 @@ export const STYLE_CATEGORIES: Record<string, [string, string]> = {
   board: ['Bảng & Sơ đồ', '📐'],
   screen: ['Màn hình & Retro số', '🖥️'],
   cinema: ['Điện ảnh & Ánh sáng', '🎬'],
+  build: ['Xây dựng & Kỹ thuật', '🏗️'],
   // Lemo-Opuscar (style.json category_en)
   'Edit & Documentary': ['Dựng & Tư liệu', '🎞️'],
   'Painting & Illustration': ['Hội hoạ & Minh hoạ', '🖌️'],

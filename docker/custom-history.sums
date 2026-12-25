@@ -9,6 +9,7 @@
 11ef5ffd3c6cc5376be0997eff983665370a96bc  ./Countdown.tsx
 12f9ff7902ee40551ca28742599c128d9813fe9a  ./CruiseIntro.tsx
 1597cd1054a96eee1818eca793bd1a75dd4a14ea  ./styles/posters/toi-gian-sang.jpg
+1a13928899572cfacae773d3120155c09efeb5a0  ./styles/posters/ban-ve-ky-thuat.jpg
 1a466d18e6d33ae21294619f6e04631309047ed0  ./PhotoCard.tsx
 1a6de1e6687835d9ec8ac83bafca3d34b439585e  ./EndCard.tsx
 1accf81a2ead7fd224a1252227d2560a1885d564  ./tpl/News.tsx
@@ -18,6 +19,8 @@
 1edb2b8999a5ec53328021a4c6dc4654bd2e6038  ./index.tsx
 1f73e5fbf6b66d61c5440698ff5ba53b12b18a85  ./styles/posters/bang-phan.jpg
 20f7645fd122b0338c0c5dd6db53fa85d0e56ab9  ./KineticText.tsx
+226e3252545829a5ef48906eeb91ee1d86598a7a  ./styles/posters/ban-ve-cad.jpg
+22961808a6ec2e6297ca5d8132de494aa0cb305e  ./styles/StyleScene.tsx
 25591e29abe323efc9d0fbf996ac27f63af955fe  ./FilmLeader.tsx
 256fb77dc50a3f1dd048aeb2fd98b1d9a881cfb2  ./OldFilm.tsx
 25e09f8a74daab7f402a3c755c804818ea351517  ./styles/posters/ban-do-hanh-trinh.jpg
@@ -27,6 +30,7 @@
 2a404aee6353c0fbee41914b1a91c3a3bb2231fc  ./StepTitle.tsx
 2c2a25c48c2be277a36a801136eabd1a76b7a835  ./styles/posters/ap-phich-co-dong.jpg
 2dcf7a549ef2deef8ef6d5506ec94819a34c7beb  ./styles/posters/trang-tri-vang-son.jpg
+2de91859906b15914d63f15b03f0509ac716a0c9  ./styles/posters/cong-truong-an-toan.jpg
 34a13d951cc5c786c44b98f00f535a5d0d4a48cd  ./styles/posters/so-tay-ke-o.jpg
 384d3e9b3c2c0df32c355469ef17c44f747707c1  ./CruiseIntro.tsx
 396a2fedf039f3d9a232e09124ce31a194ad8672  ./QuoteCard.tsx
@@ -62,8 +66,10 @@
 65f7178ffb7e8908b3f92f6abe1890056526cbe3  ./SectionTitle.tsx
 66ad9b8277ea838da4c1c5b13813800e7917e342  ./CruiseIntro.tsx
 691f9beea5e73577fb1180b47a5ace846d4d217d  ./VHS.tsx
+697cf89e9e2e38f065c60aa9b8d82968679be11e  ./styles/catalog.json
 6a12e0f5db39acaed940de9213a14406a4dec119  ./styles/posters/do-hoa-thong-tin-phang.jpg
 6a4f159901de120b4852925ec5dcb3f634de8aa2  ./SpookyFog.tsx
+71c2a7c704f9093336aaab32e5fa03d68417a8d7  ./styles/posters/be-tong-cot-thep.jpg
 7254dd02a861b5a053c7ea280748c0ecb31f9a8b  ./BrandOutro.tsx
 7336df0ef3815517b6ee4f6839e9598f6e9a881b  ./styles/posters/cho-tuoi.jpg
 74cc7acdf06ed3ce98393e6bfb485a284a62a079  ./tpl/Product.tsx

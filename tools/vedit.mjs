@@ -292,7 +292,8 @@ const commands = {
     const fold = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
     const q = fold(pos.join(' '));
     for (const x of S.list()) if (x.vi) vi[x.slug] = x.vi;
-    const list = S.list().filter((x) => (!opt.own || x.source === 'own') && (!q || fold([x.slug, x.en, x.cn, x.category, vi[x.slug]?.name || '', vi[x.slug]?.line || '', x.uses.join(' '), (vi[x.slug]?.uses || []).join(' ')].join(' ')).includes(q)));
+    const cats = S.ownCatalog().categories;
+    const list = S.list().filter((x) => (!opt.own || x.source === 'own') && (!q || fold([x.slug, x.en, x.cn, x.category, cats[x.category]?.[0] || '', vi[x.slug]?.name || '', vi[x.slug]?.line || '', x.uses.join(' '), (vi[x.slug]?.uses || []).join(' ')].join(' ')).includes(q)));
     for (const x of list) console.log([x.source === 'own' ? 'own ' : 'lemo', x.slug, x.en, vi[x.slug]?.name || '', x.category, x.imageGen ? '✦ needs image generator' : ''].filter(Boolean).join('\t'));
     console.log(`${list.length} styles — own: \`vedit style <slug>\` (commercial use OK, see "Template: Phong cách phim"); lemo: read ${path.relative(WORKSPACE, S.STYLES_DIR)}/styles/<slug>/STYLE.md (see "Template: Phong cách phim (Lemo-Opuscar)")`);
   },

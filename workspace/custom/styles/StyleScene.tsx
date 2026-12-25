@@ -52,7 +52,10 @@ function motif(ctx: Ctx, w: number, h: number, S: Style, u: number, seed: number
       for (let y = step * 5; y < h; y += step * 5) line(0, y, w, y);
       ctx.strokeStyle = alpha(ink, 0.7); ctx.lineWidth = 2 * u;
       const m = 36 * u; ctx.strokeRect(m, m, w - 2 * m, h - 2 * m);
-      ctx.strokeRect(w - m - 420 * u, h - m - 110 * u, 420 * u, 110 * u); line(w - m - 420 * u, h - m - 55 * u, w - m, h - m - 55 * u);
+      ctx.strokeRect(w - m - 420 * u, h - m - 110 * u, 420 * u, 110 * u); line(w - m - 420 * u, h - m - 55 * u, w - m, h - m - 55 * u); line(w - m - 180 * u, h - m - 55 * u, w - m - 180 * u, h - m);
+      ctx.fillStyle = alpha(ink, 0.85); ctx.font = `700 ${20 * u}px "VN Mono", monospace`; ctx.textBaseline = 'middle';
+      ctx.fillText('MẶT CẮT A–A', w - m - 404 * u, h - m - 82 * u); ctx.fillText('TỶ LỆ 1:100', w - m - 404 * u, h - m - 27 * u); ctx.fillText('KT-01', w - m - 164 * u, h - m - 27 * u);
+      ctx.textBaseline = 'alphabetic';
     }
   }
   if (has('dots')) {
@@ -154,6 +157,57 @@ function motif(ctx: Ctx, w: number, h: number, S: Style, u: number, seed: number
     for (const [t, a] of [[90, 0.07], [26, 0.16], [3, 1]] as const) { ctx.globalAlpha = a; ctx.fillStyle = g; ctx.fillRect(0, y - (t * u) / 2 + h * 0.19, w, t * u); }
     ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h * 0.1); ctx.fillRect(0, h * 0.9, w, h * 0.1);
   }
+  if (has('hazard')) {
+    const bh = 64 * u, sw = 56 * u;
+    for (const y of [0, h - bh]) {
+      ctx.save(); ctx.beginPath(); ctx.rect(0, y, w, bh); ctx.clip();
+      ctx.fillStyle = accent; ctx.fillRect(0, y, w, bh); ctx.fillStyle = '#111111';
+      for (let x = -bh; x < w + bh; x += sw * 2) { ctx.beginPath(); ctx.moveTo(x, y + bh); ctx.lineTo(x + bh, y); ctx.lineTo(x + bh + sw, y); ctx.lineTo(x + sw, y + bh); ctx.fill(); }
+      ctx.restore();
+    }
+  }
+  if (has('rebar')) {
+    // formwork joints and tie holes
+    ctx.strokeStyle = alpha(ink, 0.16); ctx.lineWidth = 2 * u;
+    for (let x = w / 4; x < w; x += w / 4) line(x, 0, x, h);
+    line(0, h / 2, w, h / 2);
+    for (let x = w / 8; x < w; x += w / 4) for (const y of [h * 0.25, h * 0.75]) {
+      ctx.fillStyle = alpha(ink, 0.28); ctx.beginPath(); ctx.arc(x, y, 13 * u, 0, 7); ctx.fill();
+      ctx.fillStyle = alpha('#ffffff', 0.18); ctx.beginPath(); ctx.arc(x + 2 * u, y + 3 * u, 9 * u, 0, 7); ctx.fill();
+    }
+    // exposed mesh on the right
+    const x0 = w * 0.74, step = 58 * u;
+    ctx.fillStyle = alpha(accent2, 0.5); ctx.fillRect(x0, 0, w - x0, h);
+    ctx.lineCap = 'round';
+    for (const [c, lw, o] of [[alpha('#000000', 0.35), 11, 4], ['#8a5a3c', 9, 0], [alpha('#e0a27a', 0.7), 2.5, -2]] as const) {
+      ctx.strokeStyle = c; ctx.lineWidth = lw * u;
+      for (let x = x0 + step * 0.6; x < w + step; x += step) line(x + o * u, -10, x + o * u, h + 10);
+      for (let y = step * 0.5; y < h + step; y += step) line(x0 - 26 * u, y + o * u, w + 10, y + o * u);
+    }
+  }
+  if (has('cad')) {
+    const g = 40 * u;
+    ctx.fillStyle = alpha(ink, 0.22);
+    for (let y = g; y < h; y += g) for (let x = g; x < w; x += g) ctx.fillRect(x, y, 1.6 * u, 1.6 * u);
+    // crosshair cursor
+    const cx = w * 0.69, cy = h * 0.3; ctx.strokeStyle = alpha(ink, 0.55); ctx.lineWidth = u;
+    line(0, cy, w, cy); line(cx, 0, cx, h); ctx.strokeRect(cx - 7 * u, cy - 7 * u, 14 * u, 14 * u);
+    // plan outline on the structure layer, axis in red
+    const px = w * 0.6, py = h * 0.5, pw = w * 0.32, ph2 = h * 0.3;
+    ctx.strokeStyle = alpha(accent, 0.75); ctx.lineWidth = 3 * u; ctx.strokeRect(px, py, pw, ph2); ctx.strokeRect(px + 16 * u, py + 16 * u, pw - 32 * u, ph2 - 32 * u);
+    line(px + pw * 0.45, py, px + pw * 0.45, py + ph2);
+    ctx.strokeStyle = alpha('#ff4d4d', 0.8); ctx.lineWidth = 1.5 * u; ctx.setLineDash([26 * u, 8 * u, 4 * u, 8 * u]);
+    line(px - 40 * u, py + ph2 / 2, px + pw + 40 * u, py + ph2 / 2); ctx.setLineDash([]);
+    // dimension line
+    const dy = py + ph2 + 46 * u; ctx.strokeStyle = ctx.fillStyle = accent2; ctx.lineWidth = 1.5 * u;
+    line(px, dy, px + pw, dy); line(px, py + ph2 + 8 * u, px, dy + 12 * u); line(px + pw, py + ph2 + 8 * u, px + pw, dy + 12 * u);
+    for (const x of [px, px + pw]) { ctx.lineWidth = 3 * u; line(x - 8 * u, dy + 8 * u, x + 8 * u, dy - 8 * u); ctx.lineWidth = 1.5 * u; }
+    ctx.font = `${22 * u}px "VN Mono", monospace`; ctx.textAlign = 'center'; ctx.fillText('12 000', px + pw / 2, dy - 10 * u);
+    // axes icon
+    const ax = 60 * u, ay = h - 60 * u; ctx.strokeStyle = ctx.fillStyle = alpha(ink, 0.8); ctx.lineWidth = 2 * u;
+    line(ax, ay, ax + 70 * u, ay); line(ax, ay, ax, ay - 70 * u); ctx.textAlign = 'left';
+    ctx.fillText('X', ax + 76 * u, ay + 7 * u); ctx.fillText('Y', ax - 7 * u, ay - 78 * u);
+  }
   if (has('rules')) {
     ctx.fillStyle = ink; const m = 60 * u;
     [[0.1, 6], [0.1, 1.5, 12], [0.9, 1.5, -12], [0.9, 6]].forEach(([y, t, o = 0]) => ctx.fillRect(m, h * y + o * u, w - 2 * m, t * u));
@@ -163,6 +217,47 @@ function motif(ctx: Ctx, w: number, h: number, S: Style, u: number, seed: number
     ctx.lineWidth = 2.5 * u; ctx.strokeRect(m, m, w - 2 * m, h - 2 * m);
     ctx.lineWidth = u; ctx.strokeRect(m + 10 * u, m + 10 * u, w - 2 * m - 20 * u, h - 2 * m - 20 * u);
   }
+}
+
+/** Blueprint: a building section drawn line by line (k = 0…1), then its dimensions and levels. */
+function sectionDrawing(ctx: Ctx, w: number, h: number, u: number, k: number, ink: string, tint: string) {
+  const x0 = w * 0.6, y0 = h * 0.2, bw = w * 0.3, bh = h * 0.52;
+  const X = (x: number) => x0 + x * bw, Y = (y: number) => y0 + y * bh;
+  const segs: [number, number, number, number, number?][] = [
+    [-0.08, 1, 1.08, 1, 3], // ground
+    [0.04, 1, 0.04, 1.06], [0.2, 1.06, 0.04, 1.06], [0.2, 1, 0.2, 1.06], [0.42, 1, 0.42, 1.06], [0.58, 1.06, 0.42, 1.06], [0.58, 1, 0.58, 1.06], [0.8, 1, 0.8, 1.06], [0.96, 1.06, 0.8, 1.06], [0.96, 1, 0.96, 1.06], // footings
+    [0.09, 1, 0.09, 0.16, 3], [0.15, 1, 0.15, 0.16, 3], [0.47, 1, 0.47, 0.16, 3], [0.53, 1, 0.53, 0.16, 3], [0.85, 1, 0.85, 0.16, 3], [0.91, 1, 0.91, 0.16, 3], // columns
+    [0.03, 0.72, 0.97, 0.72, 3], [0.03, 0.68, 0.97, 0.68, 3], [0.03, 0.44, 0.97, 0.44, 3], [0.03, 0.4, 0.97, 0.4, 3], [0.03, 0.16, 0.97, 0.16, 3], [0.03, 0.12, 0.97, 0.12, 3], // slabs
+    [0, 0.12, 0.5, -0.04, 3], [0.5, -0.04, 1, 0.12, 3], [0.08, 0.12, 0.5, -0.01], [0.5, -0.01, 0.92, 0.12], // roof
+    [0.15, 1, 0.21, 0.94], [0.21, 0.94, 0.27, 0.94], [0.27, 0.94, 0.27, 0.88], [0.27, 0.88, 0.33, 0.88], [0.33, 0.88, 0.33, 0.82], [0.33, 0.82, 0.39, 0.82], [0.39, 0.82, 0.39, 0.76], [0.39, 0.76, 0.47, 0.76], // stair
+    [0.6, 0.44, 0.6, 0.56], [0.6, 0.56, 0.78, 0.56], [0.78, 0.56, 0.78, 0.44], [0.6, 0.16, 0.6, 0.28], [0.6, 0.28, 0.78, 0.28], [0.78, 0.28, 0.78, 0.16], // openings
+  ];
+  ctx.strokeStyle = ink; ctx.lineCap = 'square';
+  const at = (Math.min(k, 0.8) / 0.8) * segs.length; // all lines are there at k = 0.8
+  segs.forEach(([a, b, c, d, lw = 1.6], i) => {
+    const f = Math.max(0, Math.min(1, at - i));
+    if (f <= 0) return;
+    ctx.lineWidth = lw * u; ctx.beginPath(); ctx.moveTo(X(a), Y(b)); ctx.lineTo(X(a + (c - a) * f), Y(b + (d - b) * f)); ctx.stroke();
+  });
+  const t = Math.max(0, Math.min(1, (k - 0.8) / 0.2));
+  if (t <= 0) return;
+  ctx.globalAlpha = t; ctx.strokeStyle = ctx.fillStyle = tint; ctx.lineWidth = 1.5 * u;
+  ctx.font = `${20 * u}px "VN Mono", monospace`; ctx.textAlign = 'center';
+  const tick = (x: number, y: number) => { ctx.beginPath(); ctx.moveTo(x - 7 * u, y + 7 * u); ctx.lineTo(x + 7 * u, y - 7 * u); ctx.stroke(); };
+  const dy = Y(1.06) + 44 * u; // spans
+  ctx.beginPath(); ctx.moveTo(X(0.12), dy); ctx.lineTo(X(0.12 + 0.76 * t), dy); ctx.stroke();
+  [0.12, 0.5, 0.88].forEach((x) => { ctx.beginPath(); ctx.moveTo(X(x), Y(1.06) + 10 * u); ctx.lineTo(X(x), dy + 12 * u); ctx.stroke(); tick(X(x), dy); });
+  ctx.fillText('6000', X(0.31), dy - 9 * u); ctx.fillText('6000', X(0.69), dy - 9 * u);
+  const dx = X(-0.08) - 34 * u; // storey heights
+  ctx.beginPath(); ctx.moveTo(dx, Y(1)); ctx.lineTo(dx, Y(1 - 0.88 * t)); ctx.stroke();
+  [1, 0.72, 0.44, 0.12].forEach((y) => { ctx.beginPath(); ctx.moveTo(dx - 12 * u, Y(y)); ctx.lineTo(X(-0.08) - 6 * u, Y(y)); ctx.stroke(); tick(dx, Y(y)); });
+  ctx.textAlign = 'left';
+  [['±0.000', 1], ['+3.600', 0.72], ['+7.200', 0.44], ['+10.800', 0.12]].forEach(([s, y]) => {
+    const lx = X(1.08) + 8 * u, ly = Y(y as number);
+    ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + 120 * u, ly); ctx.moveTo(lx + 8 * u, ly); ctx.lineTo(lx + 18 * u, ly - 12 * u); ctx.lineTo(lx + 28 * u, ly); ctx.stroke();
+    ctx.fillText(s as string, lx + 34 * u, ly - 8 * u);
+  });
+  ctx.globalAlpha = 1;
 }
 
 /** Light on top of everything: vignette and scan lines. */
@@ -207,6 +302,7 @@ export const StyleScene = ({ style = 'toi-gian-sang', kind = 'title', kicker = '
   };
 
   const hasImg = !!image, split = hasImg && !portrait;
+  const section = S.motif.includes('blueprint') && !hasImg && !portrait; // the drawing takes the right side
   const len = plain(kind === 'number' ? value || title : title).length;
   const base = (kind === 'number' ? 300 : kind === 'points' ? 94 : kind === 'quote' ? 74 : 118) * (split ? 0.8 : 1) * (portrait ? 0.86 : 1);
   const hand = /Patrick Hand|Itim/.test(S.fonts.title) ? 1.3 : 1;
@@ -240,13 +336,26 @@ export const StyleScene = ({ style = 'toi-gian-sang', kind = 'title', kicker = '
   const wrapped = (node: any) =>
     fx === 'boxed' ? <Box css={{ background: accent2, border: `${5 * u}px solid ${ink}`, boxShadow: `${12 * u}px ${12 * u}px 0 ${ink}`, padding: `${20 * u}px ${30 * u}px`, alignSelf: 'flex-start' }}>{node}</Box>
     : fx === 'note' ? <Box css={{ background: accent, padding: `${50 * u}px ${46 * u}px`, transform: 'rotate(-3deg)', boxShadow: `0 ${14 * u}px ${24 * u}px rgba(0,0,0,.25)`, maxWidth: 760 * u }}>{node}</Box>
+    : fx === 'dimension' ? (
+      <Box css={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 6 * u }}>
+        {node}
+        <Box css={{ height: 54 * u }} draw={(ctx, w, h) => {
+          const k = p(8), y = h * 0.62;
+          ctx.strokeStyle = ctx.fillStyle = accent2; ctx.lineWidth = 1.5 * u;
+          for (const x of [0, w * k]) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); ctx.lineWidth = 3 * u; ctx.beginPath(); ctx.moveTo(x - 7 * u, y + 7 * u); ctx.lineTo(x + 7 * u, y - 7 * u); ctx.stroke(); ctx.lineWidth = 1.5 * u; }
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w * k, y); ctx.stroke();
+          ctx.font = `${22 * u}px "VN Mono", monospace`; ctx.textAlign = 'center'; ctx.fillText(String(Math.round((w / u) * 10 * k / 50) * 50), (w * k) / 2, y - 9 * u);
+        }} />
+      </Box>
+    )
     : fx === 'underline' ? <Box css={{ display: 'flex', flexDirection: 'column', alignItems: centred ? 'center' : 'flex-start', gap: 10 * u }}>{node}<Box css={() => ({ height: 9 * u, width: `${p(8) * 100}%`, background: hi, borderRadius: 6 * u, transform: 'rotate(-0.6deg)' })} /></Box>
     : node;
 
+  const techy = ['terminal', 'mono', 'dimension'].includes(fx);
   const kickerNode = !kicker ? null
     : fx === 'stamp' ? <Box css={() => ({ position: 'absolute', right: 90 * u, top: 96 * u, border: `${6 * u}px solid ${accent}`, color: accent, padding: `${8 * u}px ${22 * u}px`, fontFamily: stack('Montserrat'), fontWeight: 900, fontSize: 40 * u, letterSpacing: '0.1em', textTransform: 'uppercase', borderRadius: 8 * u, opacity: p(10) > 0.05 ? 0.92 : 0, transform: `rotate(-9deg) scale(${1.5 - 0.5 * p(10)})` })}>{kicker}</Box>
     : ['bar', 'boxed', 'comic', 'shadow', 'bold'].includes(fx) ? <Box css={{ alignSelf: centred ? 'center' : 'flex-start', background: hi, color: on(hi), padding: `${8 * u}px ${20 * u}px`, fontFamily: stack(S.fonts.body), fontWeight: 800, fontSize: 30 * u, letterSpacing: '0.06em', textTransform: 'uppercase' }}>{kicker}</Box>
-    : <Box css={{ fontFamily: stack(S.fonts.body), fontWeight: 700, fontSize: 28 * u, letterSpacing: fx === 'terminal' || fx === 'mono' ? '0.08em' : '0.22em', textTransform: 'uppercase', color: lum(bg) > 0.5 && lum(hi) > 0.7 ? ink : hi, textAlign: centred ? 'center' : 'left' }}>{fx === 'terminal' || fx === 'mono' ? `// ${kicker}` : kicker}</Box>;
+    : <Box css={{ fontFamily: stack(S.fonts.body), fontWeight: 700, fontSize: 28 * u, letterSpacing: techy ? '0.08em' : '0.22em', textTransform: 'uppercase', color: lum(bg) > 0.5 && lum(hi) > 0.7 ? ink : hi, textAlign: centred ? 'center' : 'left' }}>{techy ? `// ${kicker}` : kicker}</Box>;
   const rule = fx === 'serif' ? <Box css={() => ({ alignSelf: centred ? 'center' : 'flex-start', height: 2.5 * u, width: 180 * u * p(6), background: hi })} /> : null;
   const subCss: CSS = { fontFamily: stack(S.fonts.body), fontSize: 38 * u * (split ? 0.9 : 1), lineHeight: 1.4, color: alpha(ink, 0.82), textAlign: centred ? 'center' : 'left', maxWidth: 1100 * u };
 
@@ -276,7 +385,7 @@ export const StyleScene = ({ style = 'toi-gian-sang', kind = 'title', kicker = '
       {rule}
       {kind === 'quote' && <Box css={{ fontFamily: stack('Playfair Display'), fontSize: 180 * u, lineHeight: 0.6, color: hi, height: 70 * u }}>“</Box>}
       {kind === 'number'
-        ? <Box css={enter(2)}><Box css={{ ...titleCss, lineHeight: 1 }}>{counted}</Box></Box>
+        ? <Box css={enter(2)}><Box css={{ ...titleCss, lineHeight: 1, textTransform: 'none', whiteSpace: 'nowrap' }}>{counted}</Box></Box>
         : <Box css={enter(3)}>{wrapped(titleNode(title))}</Box>}
       {kind === 'number' && title && <Box css={() => ({ ...subCss, fontSize: 52 * u, fontWeight: 700, color: ink, ...enter(10, 24)() })}><Hi text={title} hi={hiText} /></Box>}
       {body}
@@ -294,6 +403,7 @@ export const StyleScene = ({ style = 'toi-gian-sang', kind = 'title', kicker = '
     rounded: { borderRadius: 48 * u, boxShadow: `0 ${30 * u}px ${70 * u}px ${alpha(ink, 0.22)}` },
     glass: { borderRadius: 28 * u, border: `${1.5 * u}px solid rgba(255,255,255,.3)`, boxShadow: `0 0 ${80 * u}px ${alpha(accent, 0.5)}` },
     duotone: { boxShadow: `${-18 * u}px ${18 * u}px 0 ${accent}` },
+    marks: { border: `${2.5 * u}px solid ${ink}`, boxShadow: `0 0 0 ${10 * u}px ${bg}, 0 0 0 ${11.5 * u}px ${alpha(ink, 0.6)}` },
     outline: { border: `${2.5 * u}px solid ${accent}`, boxShadow: `0 0 ${30 * u}px ${alpha(accent, 0.35)}` },
     chalk: { border: `${5 * u}px solid ${alpha(ink, 0.85)}`, borderRadius: 8 * u },
     circle: { borderRadius: '50%', border: `${12 * u}px solid ${accent}` },
@@ -314,6 +424,7 @@ export const StyleScene = ({ style = 'toi-gian-sang', kind = 'title', kicker = '
     <Box css={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: portrait ? 'column-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 70 * u, padding: `${pad * (S.motif.includes('horizon') && !hasImg ? 0.5 : 1)}px ${pad}px` }}>
       {column}
       {picture}
+      {section && <Box css={{ width: '40%', flexShrink: 0 }} />}
     </Box>
   );
   const panel = fx === 'window' ? (
@@ -330,6 +441,7 @@ export const StyleScene = ({ style = 'toi-gian-sang', kind = 'title', kicker = '
     <Fill css={{ background: `linear-gradient(160deg, ${bg2}, ${bg})`, overflow: 'hidden' }}>
       <Fill draw={(ctx, w, h) => motif(ctx, w, h, S, u, seed)} />
       {fx === 'window' && <Box css={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 54 * u, background: '#c0c0c0', borderTop: `${3 * u}px solid #fff` }} />}
+      {section && <Fill draw={(ctx, w, h) => sectionDrawing(ctx, w, h, u, Math.min(1, frame() / (fps * 2)), ink, accent2)} />}
       {panel}
       {fx === 'stamp' && kickerNode}
       {S.motif.includes('grain') && <Fill css={{ opacity: 0.4, mixBlendMode: 'overlay' }} draw={(ctx, w, h) => fillNoise(ctx, noiseTile(seed + 3), w, h)} />}

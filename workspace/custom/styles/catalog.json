@@ -8,7 +8,8 @@
     "type": ["Hình học & Chữ", "🔤"],
     "board": ["Bảng & Sơ đồ", "📐"],
     "screen": ["Màn hình & Retro số", "🖥️"],
-    "cinema": ["Điện ảnh & Ánh sáng", "🎬"]
+    "cinema": ["Điện ảnh & Ánh sáng", "🎬"],
+    "build": ["Xây dựng & Kỹ thuật", "🏗️"]
   },
   "styles": [
     {
@@ -459,7 +460,7 @@
       "uses": ["Xây dựng", "Sản xuất", "Giải thích cấu tạo"],
       "colors": { "bg": "#0f3d7a", "bg2": "#0b2f61", "ink": "#eaf3ff", "accent": "#ffffff", "accent2": "#7fc4ff" },
       "fonts": { "title": "VN Mono", "body": "VN Mono", "weight": 700, "upper": true, "spacing": 0.08 },
-      "motif": ["blueprint"], "titleFx": "mono", "frame": "outline", "filter": "grayscale(1) contrast(1.2) brightness(1.1)",
+      "motif": ["blueprint"], "titleFx": "dimension", "frame": "marks", "filter": "grayscale(1) contrast(1.2) brightness(1.1)",
       "mood": "Chính xác, kỹ thuật, đáng tin.",
       "layout": "Lưới ô nhỏ và ô lớn. Vật thể vẽ nét; đường kích thước có mũi tên và số đo. Khung tên bản vẽ ở góc dưới phải.",
       "motion": "Nét được vẽ dần; số đo đếm lên; chú thích kéo đường dẫn ra rồi mới hiện chữ.",
@@ -690,6 +691,57 @@
       "sound": "Nhạc trailer: trống lớn, tiếng dồn, khoảng lặng trước tiêu đề.",
       "components": ["TitleCard", "StrobeTeaser", "Countdown", "EndCard"],
       "avoid": "Màu tươi, chữ thường, chuyển động vui nhộn."
+    },
+    {
+      "slug": "cong-truong-an-toan", "vi": "Công trường an toàn", "en": "Site Safety", "cat": "build",
+      "line": "Sọc cảnh báo vàng đen, chữ in hoa đậm như biển báo công trường.",
+      "uses": ["An toàn lao động", "Thông báo thi công", "Nhật ký công trường"],
+      "colors": { "bg": "#1b1b1b", "bg2": "#2b2b2b", "ink": "#ffffff", "accent": "#ffc400", "accent2": "#ff5a1f" },
+      "fonts": { "title": "Montserrat", "body": "Be Vietnam Pro", "weight": 900, "upper": true, "spacing": 0.01 },
+      "motif": ["hazard", "grain"], "titleFx": "bar", "frame": "hard", "filter": "contrast(1.12) saturate(1.05)",
+      "mood": "Dứt khoát, kỷ luật, an toàn là trên hết.",
+      "layout": "Dải sọc chéo vàng đen ở mép trên và dưới. Nhãn vàng chữ đen ghi hạng mục hoặc mức cảnh báo; tiêu đề in hoa 1–2 dòng; số liệu (ngày không tai nạn, tầng đang thi công) đặt lớn bên cạnh.",
+      "motion": "Dải sọc trượt ngang chậm. Chữ và biển báo đập vào dứt khoát, không nảy mềm. Số đếm lên nhanh rồi đứng yên.",
+      "cuts": "Cảnh 3–5 giây. Cắt thẳng hoặc wipe ngang như kéo băng cảnh báo.",
+      "transitions": ["wipe", "none"],
+      "media": "Ảnh công trường tăng tương phản, viền trắng dày, bóng cứng màu vàng. Che mặt người nếu chưa được đồng ý.",
+      "sound": "Nhạc nhịp chắc, trống rõ; tiếng công trường nền nhỏ nếu có.",
+      "components": ["StatCounter", "KeyPoints", "StepTitle", "ProgressBar", "BeforeAfter"],
+      "avoid": "Màu pastel, chữ mảnh, hơn hai màu cảnh báo, biển báo sai quy chuẩn màu (đỏ = cấm, vàng = cảnh báo, xanh dương = bắt buộc, xanh lá = an toàn)."
+    },
+    {
+      "slug": "be-tong-cot-thep", "vi": "Bê tông cốt thép", "en": "Concrete & Rebar", "cat": "build",
+      "line": "Mặt bê tông xám có lỗ ty ván khuôn, lưới thép và một màu cam nhấn.",
+      "uses": ["Giới thiệu năng lực nhà thầu", "Biện pháp thi công", "Báo cáo khối lượng"],
+      "colors": { "bg": "#aeaba3", "bg2": "#c4c1b9", "ink": "#1d2226", "accent": "#e8590c", "accent2": "#3a4a54" },
+      "fonts": { "title": "Montserrat", "body": "Inter", "weight": 800, "upper": true, "spacing": 0.02 },
+      "motif": ["rebar", "grain"], "titleFx": "bold", "frame": "hard", "filter": "saturate(0.75) contrast(1.1)",
+      "mood": "Vững, thật, nặng ký. Nói bằng khối lượng và con số.",
+      "layout": "Chữ đậm màu than căn trái trên mặt bê tông; lưới thép lộ ra ở một bên khung. Con số có đơn vị (m³, tấn, MPa) viết liền, đơn vị nhỏ hơn. Một vạch cam đánh dấu ý chính.",
+      "motion": "Khối chữ trượt vào theo phương ngang hoặc dọc như cẩu đặt cấu kiện, dừng không nảy. Lưới thép được đan dần từng thanh.",
+      "cuts": "Cảnh 4–6 giây. Cắt thẳng hoặc wipe dọc.",
+      "transitions": ["wipe", "none"],
+      "media": "Ảnh giảm màu, giữ tông xám ấm; viền than dày, bóng cứng màu cam.",
+      "sound": "Nhạc công nghiệp nhịp chậm, trầm; tiếng kim loại nhẹ làm điểm nhấn.",
+      "components": ["StatCounter", "BarChart", "DataTable", "ProcessFlow", "ProjectIntro"],
+      "avoid": "Màu tươi ngoài cam, bo góc lớn, chữ viết tay, số liệu không có đơn vị."
+    },
+    {
+      "slug": "ban-ve-cad", "vi": "Bản vẽ CAD", "en": "CAD Model Space", "cat": "build",
+      "line": "Nền đen của phần mềm vẽ, nét theo màu lớp, đường kích thước và con trỏ chữ thập.",
+      "uses": ["Thuyết minh thiết kế", "Giải thích chi tiết kết cấu", "Hướng dẫn đọc bản vẽ"],
+      "colors": { "bg": "#0b0f14", "bg2": "#10161d", "ink": "#e6edf3", "accent": "#ffd400", "accent2": "#00e5ff" },
+      "fonts": { "title": "VN Mono", "body": "VN Mono", "weight": 700, "upper": true, "spacing": 0.06 },
+      "motif": ["cad"], "titleFx": "mono", "frame": "outline", "filter": "grayscale(0.6) contrast(1.15) brightness(0.95)",
+      "mood": "Chính xác tới từng milimét, đang làm việc thật trên bản vẽ.",
+      "layout": "Lưới chấm mờ trên nền đen. Mỗi loại nét một màu lớp: vàng cho kết cấu, xanh lơ cho kích thước, đỏ cho trục, trắng cho chữ. Tiêu đề như chữ ghi chú bản vẽ; số đo nằm trên đường kích thước; khung tên ở góc dưới phải.",
+      "motion": "Con trỏ chữ thập di chuyển tới điểm rồi nét mới được vẽ ra. Đường kích thước kéo dài, số đo hiện sau cùng. Phóng to vào chi tiết bằng zoom dứt khoát.",
+      "cuts": "Cảnh 5–8 giây. Cắt thẳng hoặc zoom vào chi tiết.",
+      "transitions": ["none", "zoom"],
+      "media": "Ảnh hiện trường đặt cạnh bản vẽ để đối chiếu, giảm màu, viền nét vàng mảnh. Bản vẽ thật của người dùng giữ nguyên tỉ lệ và ký hiệu.",
+      "sound": "Ambient điện tử rất nhẹ; tiếng nhấp chuột nhỏ khi đặt điểm.",
+      "components": ["DocZoom", "ProcessFlow", "DataTable", "ProductSpecs", "StepTitle"],
+      "avoid": "Mảng màu đặc, bóng đổ, chữ có chân; số đo không ghi đơn vị hoặc tỉ lệ; giao diện, logo của phần mềm CAD thật."
     }
   ]
 }

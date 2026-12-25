@@ -89,8 +89,8 @@ git clone https://github.com/tekarratter/ai-video.git && cd ai-video && docker c
   logo, nhãn, tiêu đề đậm 2 dòng), gồm các cảnh intro, thông số, giá + hotline. `vedit thumbnail` xuất ảnh thumbnail cùng style.
 - **Trang chọn template** (trang chủ → *Chọn template*, hoặc link `/#templates`): 3 tab — template dựng sẵn (lọc theo nhóm,
   khung hình), **phong cách phim** và mẫu của tôi (clone từ video). Tab *Phong cách phim* có hai nguồn:
-  - **Bộ của Studio** (mặc định, 40 phong cách trong 8 nhóm: bản tin tối, bảng phấn, áp phích lưới, giấy cắt dán, đêm neon,
-    trailer…). Bộ này được viết riêng cho app, nằm trong repo (`workspace/custom/styles/`) theo Apache-2.0: **dùng thương mại
+  - **Bộ của Studio** (mặc định, 43 phong cách trong 9 nhóm: bản tin tối, bảng phấn, bản vẽ kỹ thuật, công trường an toàn,
+    bê tông cốt thép, bản vẽ CAD, đêm neon, trailer…). Bộ này được viết riêng cho app, nằm trong repo (`workspace/custom/styles/`) theo Apache-2.0: **dùng thương mại
     được**, không cần ghi công. Mỗi phong cách có bảng màu, chữ, bố cục, chuyển động, nhịp dựng, âm thanh; component
     `StyleScene` dựng sẵn cảnh tiêu đề, danh sách, con số, trích dẫn. `vedit styles [từ khoá]` để tra, `vedit style <slug>` để
     xem đầy đủ, `node tools/style-posters.mjs` để vẽ lại ảnh xem trước.
